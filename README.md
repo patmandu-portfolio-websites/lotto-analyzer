@@ -1,0 +1,178 @@
+# Lotto Lab
+
+A local, evidence-first NZ Lotto dashboard. It compares historical observations
+with thousands of seeded, same-length simulated histories rather than recommending
+"hot" or "due" numbers.
+
+## Run
+
+Requires Node.js 20.19+ or 22.12+.
+
+```powershell
+npm install
+npm run dev
+```
+
+Open the localhost URL printed by Vite. `npm run build` creates the production
+bundle; `npm run preview` serves it. `npm test` runs the statistical and data tests.
+There is no backend, account, analytics service, or betting integration. Google
+Fonts supplies the typefaces; system sans-serif fonts are used if unavailable.
+
+## Historical records and provenance
+
+The bundled history contains **718 draws, 1 January 2020–14 November 2026**:
+627 draws from the independent Lotto.net annual Powerball archives for 2020–2025,
+plus **91 main/bonus draws** from the [2026 Lotto archive](https://www.lotto.net/new-zealand-lotto/results/2026).
+Each record keeps six main numbers, the bonus, and Powerball separate.
+All 2026 Powerballs are intentionally blank: the supplied archive contains main
+and bonus records, and other Powerball rule eras are not modeled.
+This is a historical
+snapshot, not a live feed or the complete NZ Lotto history since 1987.
+
+**These are not officially verified records.** Validation checks shape, integer
+ranges, uniqueness of the main balls, bonus exclusion, duplicate dates, future or
+impossible dates, missing Powerballs, and scheduled Wednesday/Saturday dates
+between the first and last loaded records. It cannot establish source authenticity
+or detect dates omitted outside those bounds. Official Lotto NZ cross-checking is
+still required before treating the analysis as verified research. A validation
+pass does not imply official verification.
+
+The source URLs, retrieval time, source HTML SHA-256 hashes, and normalized record
+SHA-256 are retained in `public/history.json` and shown under Data & methodology.
+No scheduled dates are missing within the bundled window. No results were
+fabricated or interpolated.
+
+To deliberately refresh 2020–2025 plus the partial 2026 archive:
+
+```powershell
+npm run data:refresh
+```
+
+The importer fails rather than silently accepting changed markup, invalid records,
+unexpected annual counts, or schedule gaps. Refreshing replaces the bundled
+snapshot; inspect the new provenance and tests before using it.
+
+## Statistical experiment
+
+The fixed software suite `NZL-v1` is defined in `src/statistics.js`; it is not a
+formal external preregistration. It is the same for every window:
+
+| Stream | Test statistics |
+|---|---|
+| Main | Frequency discrepancy across 40 balls; longest absence across balls; maximum pair count across 780 pairs; odd-count discrepancy against the hypergeometric distribution; absolute average-total deviation from 123; absolute deviation in the number of draws containing an adjacent pair |
+| Bonus | Frequency discrepancy across 40 balls; longest absence |
+| Powerball | Frequency discrepancy across 10 balls; longest absence |
+
+Each fair simulated draw selects seven distinct balls from 1–40: six sorted main
+balls plus a bonus from the remaining 34. Powerball is independently uniform on
+1–10. Draws are independent. Simulated histories match the selected record count
+and Powerball missingness mask. Missing Powerballs are excluded from that stream's
+sequence; main and bonus are never combined with Powerball. The full window uses
+718 main/bonus draws but only 627 Powerball observations; selecting 2026 alone
+runs eight tests and no Powerball tests. The UI distinguishes intentionally
+excluded outside-era Powerballs from unexpectedly missing modeled-era values.
+
+All statistics measure discrepancy in the upper tail. Monte Carlo p-values use
+`(1 + count(simulated >= observed)) / (B + 1)`, including ties. **Holm correction is
+applied across all 10 tests together**, or 8 if no Powerballs are supplied, even if
+the UI shows only one stream. Adjusted p < 0.05 is flagged, not interpreted as
+predictive ability or proof of unfairness. The maximum-pair and maximum-gap
+statistics account for searching across pairs or balls within each history.
+Frequency bands are pointwise 95% empirical intervals, not simultaneous limits.
+
+The default is 5,000 simulations, with 2,000 or 10,000 available. The random seed is
+an unsigned 32-bit integer; the same data, test version, iteration count and seed
+reproduce the result. Simulations run in a cancellable Web Worker, without blocking
+the interface. The report exports the actual completed configuration, results,
+selected window, provenance, and audit (not unrun form edits).
+
+At 5,000 histories, minimum raw p is about 0.0002; near p = 0.05 the approximate
+Monte Carlo standard error is 0.0031. A small p-value calls for investigation,
+including checking source errors. A large p-value does not prove randomness.
+Trying more windows, seeds, or newly invented tests is exploratory and is **not**
+covered by this within-window multiple-comparison correction.
+
+Gaps mean the number of **observed** draws without a number. The longest-absence
+test includes leading and trailing window boundaries and numbers never seen.
+Mean completed gaps exclude boundary-censored intervals. Imported histories with
+missing scheduled draws cannot supply true elapsed-draw gaps; the UI warns about
+this rather than filling in imaginary results.
+
+Background reading supplied with the project brief:
+<https://arxiv.org/abs/0806.4595>. The dashboard does not claim that paper verifies
+this source, test suite, or implementation.
+
+## Import and export
+
+Use the Data & methodology tab to import a plain unquoted CSV:
+
+```csv
+date,n1,n2,n3,n4,n5,n6,bonus,powerball
+```
+
+Dates must be ISO `YYYY-MM-DD`; main numbers must be six distinct integers 1–40;
+bonus must be 1–40 and outside the main six. Powerball must be 1–10 or blank.
+Powerball modeling is conservatively limited to complete 10-ball calendar years
+**2008–2025**. Powerball records outside this range are rejected even if their
+individual value is 1–10: different rule eras must not be pooled. Main/bonus
+records from other dates since the first draw (1 August 1987) can be imported with
+Powerball blank. In particular, do not analyze current 2026 Powerballs against
+this historical 10-ball model. Imports are sorted, and any
+invalid or duplicate row rejects the entire file. Maximum file size is 5 MB.
+Missing scheduled dates and absent Powerballs are explicitly reported.
+
+Imports replace the dataset **in memory only**, not on disk or across reloads.
+Export loaded draws to preserve imported data; reload to restore bundled history.
+All parsing and simulations happen locally in the browser. The report JSON
+captures test results and provenance, while CSV export preserves the full records.
+
+## Experimental possible numbers
+
+The Overview and Numbers & gaps tabs show **10 historical-frequency illustrations**
+for the selected ball tab, using that stream's counts from the selected year or
+full loaded history. The rules are fixed in `src/selections.js`, with weight
+`observed count + 1` for each number. Smoothing keeps every ball eligible:
+
+- **Main:** sequential weighted sampling without replacement. Each line has six
+  distinct numbers in 1–40; duplicate lines within a set are rejected. Existing
+  main-number outputs for a given history and seed are preserved.
+- **Bonus:** ten independent single-ball illustrations in 1–40, so repeats across
+  illustrations are allowed. These are standalone marginal bonus illustrations,
+  not bonus balls attached to the main lines. Before drawing, a ball's marginal
+  bonus probability is 1/40; after drawing the main six, only the remaining 34
+  balls are eligible.
+- **Powerball:** ten independent single-ball illustrations in 1–10 using only
+  supplied modeled-era Powerball records; repeats are allowed. The actual
+  Powerball record count and date coverage are shown, not the longer main window.
+  A 2026-only window generates **no Powerball selections** and explains why.
+  These are historical 10-ball illustrations, not current-rule 2026 predictions.
+
+Ball-stream frequencies are never pooled. A fixed per-stream seed offset separates
+the seeded samplers, and switching tabs does not regenerate their existing sets.
+
+The selection seed is shown separately from the Monte Carlo seed. "New illustrations"
+increments it for all streams, and changing the history recomputes the illustrations.
+The active stream is exported as `selections`; all three streams, including their
+coverage and any unavailable status, are exported as `selectionsByStream`. Each
+available entry contains both sets, weights, seed and rule. Ten uniform-random
+reference illustrations with equal weights and a separate deterministic seed
+stream are available in a disclosure. They follow the same main/single-ball
+sampling rules as the frequency illustrations and use
+exactly the same number of lines, but **are not a performance comparison**.
+
+These are illustrations, not recommendations or predictions: past frequency
+does not improve a fair draw's odds. Every main-number line has the same
+1 in 3,838,380 chance of matching all six main numbers. There is no holdout
+evaluation, optimization or claim of improved odds. Regenerating is not searching
+for "better" lines.
+
+## Guardrails for future prediction experiments
+
+The frequency illustration is not a validated prediction rule and makes no
+out-of-sample performance claim. Before evaluating any such rule, decide and
+freeze the rule, training cutoff, primary outcome, holdout
+period and line count before seeing holdout results. Freeze them, test only on
+later unseen draws, and compare with random selections using **exactly the same
+number of lines**. Report all attempts rather than choosing a winning backtest.
+
+Not affiliated with Lotto NZ. Research and education, not betting advice.
