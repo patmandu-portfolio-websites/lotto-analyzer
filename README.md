@@ -42,6 +42,16 @@ SHA-256 are retained in `public/history.json` and shown under Data & methodology
 No scheduled dates are missing within the bundled window. No results were
 fabricated or interpolated.
 
+Lotto Strike is a separate, official-source dataset in `public/strike-history.json`.
+At this snapshot it contains **104 ordered Strike results from 19 November 2025
+through 14 November 2026**, retrieved from the [official Lotto NZ results API](https://mylotto.co.nz/lotto-results).
+The official API exposes a limited recent-results window; older Strike results
+are not inferred from Lotto numbers or filled from third-party archives. Its
+retrieval time, draw numbers, source endpoint, and normalized record SHA-256 are
+retained with the data. The dashboard validates that each Strike number is
+present in the corresponding official Lotto main draw and preserves the four
+numbers in draw order.
+
 To deliberately refresh 2020–2025 plus the partial 2026 archive:
 
 ```powershell
@@ -51,6 +61,17 @@ npm run data:refresh
 The importer fails rather than silently accepting changed markup, invalid records,
 unexpected annual counts, or schedule gaps. Refreshing replaces the bundled
 snapshot; inspect the new provenance and tests before using it.
+
+To refresh official Strike results:
+
+```powershell
+npm run strike:refresh
+```
+
+This fetches available official results and merges them with the bundled history,
+so older verified records are retained if the API's recent-results window rolls
+forward. It fails on malformed or inconsistent responses and on any changed
+previous result. Check the reported coverage and provenance after refreshing.
 
 ## Statistical experiment
 
@@ -125,6 +146,8 @@ Imports replace the dataset **in memory only**, not on disk or across reloads.
 Export loaded draws to preserve imported data; reload to restore bundled history.
 All parsing and simulations happen locally in the browser. The report JSON
 captures test results and provenance, while CSV export preserves the full records.
+CSV import/export covers Lotto, bonus and Powerball only; the bundled official
+Strike history is separate and is not changed by CSV imports.
 
 ## Experimental possible numbers
 
@@ -146,15 +169,23 @@ full loaded history. The rules are fixed in `src/selections.js`, with weight
   Powerball record count and date coverage are shown, not the longer main window.
   A 2026-only window generates **no Powerball selections** and explains why.
   These are historical 10-ball illustrations, not current-rule 2026 predictions.
+- **Lotto Strike:** the separate Lotto Strike tab shows ten four-number ordered
+  lines. Each position is weighted by that position's official historical count
+  + 1; no number repeats within a line and duplicate lines are rejected. The
+  uniform-random references use the same four ordered positions. Strike results
+  and their selection seed are included separately in the JSON report; they are
+  not part of the Lotto/Powerball simulation tests.
 
 Ball-stream frequencies are never pooled. A fixed per-stream seed offset separates
 the seeded samplers, and switching tabs does not regenerate their existing sets.
 
 The selection seed is shown separately from the Monte Carlo seed. "New illustrations"
-increments it for all streams, and changing the history recomputes the illustrations.
-The active stream is exported as `selections`; all three streams, including their
-coverage and any unavailable status, are exported as `selectionsByStream`. Each
-available entry contains both sets, weights, seed and rule. Ten uniform-random
+increments it for the Lotto/Powerball streams, and changing the history recomputes
+their illustrations. Strike has its own seed and is exported under `strikeHistory`.
+The active Lotto/Powerball stream is exported as `selections`; all three of those
+streams, including their coverage and any unavailable status, are exported as
+`selectionsByStream`. Each available entry contains both sets, weights, seed and
+rule. Ten uniform-random
 reference illustrations with equal weights and a separate deterministic seed
 stream are available in a disclosure. They follow the same main/single-ball
 sampling rules as the frequency illustrations and use
@@ -164,7 +195,8 @@ These are illustrations, not recommendations or predictions: past frequency
 does not improve a fair draw's odds. Every main-number line has the same
 1 in 3,838,380 chance of matching all six main numbers. There is no holdout
 evaluation, optimization or claim of improved odds. Regenerating is not searching
-for "better" lines.
+for "better" lines. Every exact four-number Strike line in draw order has the same
+1 in 2,193,360 chance; the Strike illustrations are not recommendations either.
 
 ## Guardrails for future prediction experiments
 

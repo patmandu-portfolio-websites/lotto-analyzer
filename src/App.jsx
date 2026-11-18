@@ -3,12 +3,14 @@ import { ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronDown, CircleHelp,
 import { analyze, CONSECUTIVE_PROBABILITY, ODD_PROBABILITIES, TESTS, TEST_VERSION } from './statistics.js';
 import { parseCSV, toCSV, validateDraws } from './data.js';
 import { generateSelections } from './selections.js';
+import { analyzeStrike, generateStrikeSelections, STRIKE_ODDS, validateStrikeHistory } from './strike.js';
 
 const STREAMS = { main: { label: 'Main numbers', pool: 40, picks: 6 }, bonus: { label: 'Bonus ball', pool: 40, picks: 1 }, powerball: { label: 'Powerball', pool: 10, picks: 1 } };
 const TABS = [
   { id: 'overview', label: 'Overview', icon: BarChart3 },
   { id: 'numbers', label: 'Numbers & gaps', icon: Hash },
   { id: 'patterns', label: 'Pairs & patterns', icon: Layers },
+  { id: 'strike', label: 'Lotto Strike', icon: Dices },
   { id: 'method', label: 'Data & methodology', icon: ShieldCheck },
 ];
 const format = value => new Intl.NumberFormat('en-NZ', { maximumFractionDigits: 2 }).format(value);
@@ -69,7 +71,9 @@ function FrequencyChart({ numbers, envelope, expected }) {
 
 export default function App() {
   const [dataset, setDataset] = useState(null);
+  const [strikeDataset, setStrikeDataset] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const [strikeLoadError, setStrikeLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [tab, setTab] = useState('overview');
   const [stream, setStream] = useState('main');
@@ -83,6 +87,7 @@ export default function App() {
   const [testId, setTestId] = useState('main-frequency');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectionSeed, setSelectionSeed] = useState(20261116);
+  const [strikeSelectionSeed, setStrikeSelectionSeed] = useState(20261118);
   const fileInput = useRef(null);
 
   useEffect(() => {
@@ -97,8 +102,27 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${import.meta.env.BASE_URL}strike-history.json`, { signal: controller.signal }).then(response => {
+      if (!response.ok) throw new Error(`Could not load official Strike history: HTTP ${response.status}`);
+      return response.json();
+    }).then(data => {
+      const validated = validateStrikeHistory(data.draws);
+      setStrikeDataset({ ...data, draws: validated });
+    }).catch(error => { if (error.name !== 'AbortError') setStrikeLoadError(error.message); });
+    return () => controller.abort();
+  }, []);
+
   const draws = useMemo(() => dataset ? dataset.draws.filter(draw => year === 'all' || draw.date.startsWith(year)) : [], [dataset, year]);
   const analysis = useMemo(() => draws.length ? analyze(draws) : null, [draws]);
+  const strikeDraws = useMemo(() => strikeDataset ? strikeDataset.draws.filter(draw => year === 'all' || draw.date.startsWith(year)) : [], [strikeDataset, year]);
+  const strikeAnalysis = useMemo(() => strikeDraws.length ? analyzeStrike(strikeDraws) : null, [strikeDraws]);
+  const strikeSelections = useMemo(() => {
+    if (!strikeAnalysis) return null;
+    try { return generateStrikeSelections(strikeAnalysis.positionCounts, strikeSelectionSeed); }
+    catch (error) { return { error: error.message }; }
+  }, [strikeAnalysis, strikeSelectionSeed]);
   const selectionsByStream = useMemo(() => {
     if (!analysis) return null;
     return Object.fromEntries(Object.keys(STREAMS).map(key => {
@@ -166,6 +190,12 @@ export default function App() {
       tests: simulation.tests.map(({ samples, ...test }) => test),
       selections,
       selectionsByStream,
+      strikeHistory: strikeDataset ? {
+        source: strikeDataset.metadata,
+        window: { from: strikeDraws[0]?.date ?? null, to: strikeDraws.at(-1)?.date ?? null, draws: strikeDraws.length, year },
+        draws: strikeDraws,
+        selections: strikeSelections,
+      } : null,
       powerballWindow: { records: analysis.powerballCount, from: draws.find(draw => draw.powerball !== null)?.date ?? null, to: draws.findLast(draw => draw.powerball !== null)?.date ?? null },
       caution: 'Exploratory historical analysis, not a prediction or evidence of source authenticity. CSV imports are not saved across reloads.',
     }, null, 2), 'application/json');
@@ -201,16 +231,16 @@ export default function App() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="mobile-toggle icon-button" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21} /></button><span>Workspace</span><span className="slash">/</span><strong>{TABS.find(item => item.id === tab).label}</strong></div><div className="topbar-right"><span className="research-badge"><span /> RESEARCH MODE</span><button className="icon-button help-button" aria-label="Read methodology" onClick={() => setTab('method')}><CircleHelp size={19} /></button><span className="avatar">LL</span></div></header>
       <main>
-        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div><button className="button secondary export-button" disabled={!simulation} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></section>
+        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div><button className="button secondary export-button" disabled={!simulation} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></section>
 
-        <section className="filter-bar" aria-label="Analysis filters"><div className="segmented" aria-label="Ball type">{Object.entries(STREAMS).map(([key, info]) => <button key={key} aria-pressed={stream === key} className={stream === key ? 'selected' : ''} onClick={() => changeStream(key)}>{info.label}</button>)}</div><div className="range-control"><span>DRAW HISTORY</span><label className="select-wrap"><select aria-label="Draw history period" value={year} onChange={event => setYear(event.target.value)}><option value="all">All loaded years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><ChevronDown size={14} /></label></div></section>
-        <div className="dataset-caption"><Database size={13} /><span>{dateFormat(draws[0].date)} – {dateFormat(latest.date)}</span><span className="caption-dot">·</span><span>{format(draws.length)} draws in view</span><button onClick={() => setTab('method')}>Source & validation <ArrowRight size={12} /></button></div>
+        <section className="filter-bar" aria-label="Analysis filters">{tab !== 'strike' && <div className="segmented" aria-label="Ball type">{Object.entries(STREAMS).map(([key, info]) => <button key={key} aria-pressed={stream === key} className={stream === key ? 'selected' : ''} onClick={() => changeStream(key)}>{info.label}</button>)}</div>}<div className="range-control"><span>DRAW HISTORY</span><label className="select-wrap"><select aria-label="Draw history period" value={year} onChange={event => setYear(event.target.value)}><option value="all">All loaded years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><ChevronDown size={14} /></label></div></section>
+        <div className="dataset-caption"><Database size={13} />{tab === 'strike' ? <><span>{strikeDraws.length ? `${dateFormat(strikeDraws[0].date)} – ${dateFormat(strikeDraws.at(-1).date)}` : 'No official Strike results in this period'}</span><span className="caption-dot">·</span><span>{format(strikeDraws.length)} Strike results</span></> : <><span>{dateFormat(draws[0].date)} – {dateFormat(latest.date)}</span><span className="caption-dot">·</span><span>{format(draws.length)} draws in view</span></>}<button onClick={() => setTab('method')}>Source & validation <ArrowRight size={12} /></button></div>
         {actionError && <div className="error-banner" role="alert"><span>{actionError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setActionError('')}><X size={17} /></button></div>}
-        {auditWarnings > 0 && <div className="warning-banner" role="status"><Info size={17} /><span>Data review needed: {audit.missingDates.length} scheduled dates missing, {audit.unexpectedDates.length} off-schedule dates, {unexpectedMissingPowerball} missing modeled-era Powerballs. Gaps count observed records, not missing draws.</span><button onClick={() => setTab('method')}>Review</button></div>}
-        {excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. 2026 main and bonus balls are included; 2026 Powerballs are intentionally excluded from the historical 10-ball model. Powerball tests use only supplied modeled-era records.</p></div>}
-        {streamCount === 0 && <div className="warning-banner">No Powerball records in this window. Select another ball type or import Powerball data.</div>}
+        {tab !== 'strike' && auditWarnings > 0 && <div className="warning-banner" role="status"><Info size={17} /><span>Data review needed: {audit.missingDates.length} scheduled dates missing, {audit.unexpectedDates.length} off-schedule dates, {unexpectedMissingPowerball} missing modeled-era Powerballs. Gaps count observed records, not missing draws.</span><button onClick={() => setTab('method')}>Review</button></div>}
+        {tab !== 'strike' && excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. 2026 main and bonus balls are included; 2026 Powerballs are intentionally excluded from the historical 10-ball model. Powerball tests use only supplied modeled-era records.</p></div>}
+        {tab !== 'strike' && streamCount === 0 && <div className="warning-banner">No Powerball records in this window. Select another ball type or import Powerball data.</div>}
 
-        {tab !== 'method' && <section className="stat-grid" aria-label="Key statistics">
+        {tab !== 'method' && tab !== 'strike' && <section className="stat-grid" aria-label="Key statistics">
           <StatCard icon={Database} label="DRAWS ANALYZED" value={format(streamCount)} detail={`${streamInfo.label} · ${streamInfo.picks} of ${streamInfo.pool}`} />
           <StatCard icon={Dices} label="SIMULATED HISTORIES" value={simulation ? format(simulation.iterations) : `${Math.round(progress * 100)}%`} detail={simulation ? 'Same draw count. Fair-draw model.' : 'Running in a background worker…'} />
           <StatCard icon={GitCompareArrows} label="RANDOMNESS CHECK" value={!simulation ? 'Testing…' : unusual.length ? `${unusual.length} flagged` : 'Within expectations'} detail={!simulation ? 'Comparing the full test family' : 'All streams · Holm-adjusted α = 0.05'} compact status={Boolean(simulation && !unusual.length)} />
@@ -240,6 +270,16 @@ export default function App() {
           <RandomComparison {...{ simulation, simulationError, progress, selectedTest, tests, setTestId, iterations, setIterations, seedInput, setSeedInput, rerun }} />
         </>}
 
+        {tab === 'strike' && <StrikeDashboard
+          dataset={strikeDataset}
+          records={strikeDraws}
+          analysis={strikeAnalysis}
+          selections={strikeSelections}
+          loadError={strikeLoadError}
+          year={year}
+          onRegenerate={() => setStrikeSelectionSeed(seed => (seed + 1) >>> 0)}
+        />}
+
         {tab === 'method' && <>
           <section className="panel">
             <PanelHeading icon={Database} title="A traceable history, not a perfect one" subtitle={dataset.metadata.title} />
@@ -249,9 +289,16 @@ export default function App() {
             {Boolean(audit.unexpectedDates.length) && <details><summary>Review off-schedule dates</summary><p>{audit.unexpectedDates.join(', ')}</p></details>}
             <details><summary>Source URLs & integrity hashes</summary><ul className="sources">{dataset.metadata.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><span>{source.records} records · HTML SHA-256: <code>{source.htmlSha256}</code></span></li>)}</ul>{dataset.metadata.recordsSha256 && <p className="hash-text">Normalized record SHA-256: <code>{dataset.metadata.recordsSha256}</code></p>}<p>Hashes make a retrieved version traceable; they do not prove authenticity. Schedule checks cover only the first through last loaded dates, not omitted years outside the window.</p></details>
           </section>
+          {strikeDataset && <section className="panel">
+            <PanelHeading icon={Dices} title="Official Lotto Strike history" subtitle={strikeDataset.metadata.title} />
+            <div className="source-notice"><Info size={19} /><div><strong>{strikeDataset.metadata.publisher}</strong><p>{strikeDataset.metadata.verification}</p><p>Retrieved: {new Date(strikeDataset.metadata.retrievedAt).toLocaleString('en-NZ')}. Loaded coverage: {strikeDataset.draws[0].date} to {strikeDataset.draws.at(-1).date} ({strikeDataset.draws.length} draws).</p><p>Strike history is a separate dataset and is not inferred from the third-party Lotto archive.</p></div></div>
+            <details><summary>Official source & integrity hash</summary><ul className="sources">{strikeDataset.metadata.sources.map(source => <li key={source.api}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><span>{source.retrievedRecords} records retrieved · API: <code>{source.api}</code></span></li>)}</ul><p className="hash-text">Normalized Strike record SHA-256: <code>{strikeDataset.metadata.recordsSha256}</code></p><p>The official API currently exposes a limited recent-results window. Older dates are not filled from unofficial sources.</p></details>
+          </section>}
+          {strikeLoadError && <div className="error-banner" role="alert">Could not load official Strike history: {strikeLoadError}</div>}
           <section className="panel">
             <PanelHeading icon={Upload} title="Bring your own verified records" subtitle="Import replaces the current dataset for this browser session; it does not overwrite the bundled history." />
             <p className="body-copy">CSV columns: <code>date,n1,n2,n3,n4,n5,n6,bonus,powerball</code>. Use ISO dates, six unique main integers 1–40, a distinct bonus 1–40, and Powerball 1–10 (or leave it blank). Invalid or duplicate rows reject the entire import.</p>
+            <p className="chart-footnote">CSV import and export cover Lotto, bonus and Powerball only. Official Strike history is a separate dataset and is unchanged by CSV imports.</p>
             <div className="warning-banner"><Info size={17} /><span>Powerball imports are limited to complete 10-ball years 2008–2025. Other rule eras—including current 2026 Powerballs—require a different model. For other dates, leave Powerball blank to analyze main and bonus balls only.</span></div>
             <div className="button-row">
               <button className="button primary" onClick={() => fileInput.current.click()}><Upload size={15} /> Import CSV</button>
@@ -268,6 +315,52 @@ export default function App() {
       </main>
     </div>
   </div>;
+}
+
+function StrikeDashboard({ dataset, records, analysis, selections, loadError, year, onRegenerate }) {
+  if (loadError) return <section className="panel"><PanelHeading icon={Dices} title="Official Strike history unavailable" subtitle="Historical results were not loaded." /><div className="error-banner" role="alert">{loadError}</div></section>;
+  if (!dataset) return <section className="panel" role="status"><PanelHeading icon={Dices} title="Loading official Strike history" subtitle="Validating the bundled results from Lotto NZ." /></section>;
+  if (!records.length) return <section className="panel">
+    <PanelHeading icon={Dices} title={`No official Strike results for ${year}`} subtitle="This selected year is outside the bundled official-history coverage." />
+    <div className="source-notice"><Info size={19} /><div><strong>Available official coverage: {dateFormat(dataset.draws[0].date)} – {dateFormat(dataset.draws.at(-1).date)}</strong><p>The official results API did not provide earlier Strike results for this snapshot. No numbers have been inferred from Lotto main results or sourced from third-party archives.</p></div></div>
+  </section>;
+  if (!analysis) return <section className="panel"><div className="error-banner" role="alert">Strike results are present but could not be analyzed.</div></section>;
+
+  const latest = records.at(-1);
+  const leaders = analysis.positionCounts.map(counts => counts
+    .map((count, index) => ({ number: index + 1, count }))
+    .sort((a, b) => b.count - a.count || a.number - b.number)
+    .slice(0, 3));
+  const renderLines = lines => <ol className="selection-lines strike-lines">{lines.map((line, index) => <li key={line.join(',')}><span className="line-label">Line {String(index + 1).padStart(2, '0')}</span><div className="strike-sequence">{line.map((number, position) => <React.Fragment key={position}><span className="strike-pick"><span className="strike-position">{position + 1}</span><Ball number={number} /></span>{position < line.length - 1 && <span className="strike-arrow" aria-hidden="true">→</span>}</React.Fragment>)}</div></li>)}</ol>;
+
+  return <>
+    <section className="source-notice strike-source-notice"><Info size={19} /><div><strong>Official Lotto NZ Strike results</strong><p>Selected window: {dateFormat(records[0].date)} – {dateFormat(latest.date)} · {format(records.length)} draws. Bundled official coverage: {dateFormat(dataset.draws[0].date)} – {dateFormat(dataset.draws.at(-1).date)}.</p><p>{dataset.metadata.verification} Older history is not available from this official API snapshot; no results are inferred.</p></div></section>
+    <section className="panel">
+      <PanelHeading icon={Dices} title="Latest Strike result in this window" subtitle={`Draw ${latest.drawNumber} · ${dateFormat(latest.date)} · numbers shown in draw order`} />
+      <div className="strike-latest-sequence" aria-label={`Strike winning numbers in order: ${latest.numbers.join(', ')}`}>{latest.numbers.map((number, index) => <React.Fragment key={index}><span className="strike-pick"><span className="strike-position">{index + 1}</span><Ball number={number} /></span>{index < latest.numbers.length - 1 && <span className="strike-arrow" aria-hidden="true">→</span>}</React.Fragment>)}</div>
+      <p className="chart-footnote">The Strike result is a four-number ordered sequence, not a sorted Lotto line.</p>
+    </section>
+    <section className="panel">
+      <PanelHeading icon={BarChart3} title="Strike number frequencies" subtitle={`All four ordered positions · ${format(records.length)} official draws`} />
+      <FrequencyChart numbers={analysis.numbers} expected={records.length * 4 / 40} />
+      <p className="chart-footnote">Expected appearances per number under a fair draw: {format(records.length * 4 / 40)}. The chart combines positions; the example-line generator below uses each position’s own history.</p>
+      <div className="strike-position-grid">{leaders.map((numbers, index) => <div key={index}><span>POSITION {index + 1}</span><strong>{numbers[0].number.toString().padStart(2, '0')}</strong><small>{numbers[0].count} appearances · next: {numbers[1].number.toString().padStart(2, '0')}, {numbers[2].number.toString().padStart(2, '0')}</small></div>)}</div>
+    </section>
+    <section className="panel selection-panel">
+      <PanelHeading icon={Dices} title="Possible Strike lines · experimental" subtitle="10 ordered illustrations · position-specific historical frequencies" action={<button className="button secondary" disabled={!selections || Boolean(selections.error)} onClick={onRegenerate}><RefreshCw size={14} /> New illustrations</button>} />
+      <div className="warning-banner"><Info size={17} /><span>Not predictions. Every exact four-number ordered line has the same 1 in {format(STRIKE_ODDS)} chance in a fair draw. Historical frequencies do not improve those odds.</span></div>
+      {selections?.error ? <div className="error-banner" role="alert">{selections.error}</div> : selections ? <>
+        <p className="body-copy">Frequency illustrations use only the selected window: <strong>{dateFormat(records[0].date)} – {dateFormat(latest.date)}</strong> ({format(records.length)} draws). Each of the four positions is weighted by its own observed appearances + 1. Numbers cannot repeat within a line; order is preserved.</p>
+        {renderLines(selections.frequencyLines)}
+        <details className="random-reference"><summary>Show {selections.lineCount} uniform-random reference lines</summary>{renderLines(selections.randomLines)}<p className="chart-footnote">For context only; this is not a backtest or evidence that either selection method performs better.</p></details>
+        <p className="chart-footnote">Selection seed {selections.seed} · both sets and the rule are included in Export report. These lines are experimental illustrations, not recommendations.</p>
+      </> : <p className="body-copy">No selection lines are available for this window.</p>}
+    </section>
+    <section className="panel">
+      <PanelHeading icon={Hash} title="Historical Strike results" subtitle={`${format(records.length)} official results in the selected window · newest first`} />
+      <div className="table-scroll"><table><thead><tr><th>Draw</th><th>Date</th><th>Strike order</th></tr></thead><tbody>{[...records].reverse().map(draw => <tr key={draw.drawNumber}><td>{draw.drawNumber}</td><td>{dateFormat(draw.date)}</td><td><span className="strike-table-sequence">{draw.numbers.map((number, index) => <React.Fragment key={index}>{index > 0 && <span aria-hidden="true"> → </span>}<Ball number={number} small /></React.Fragment>)}</span></td></tr>)}</tbody></table></div>
+    </section>
+  </>;
 }
 
 function StatCard({ icon: Icon, label, value, detail, compact, status }) {

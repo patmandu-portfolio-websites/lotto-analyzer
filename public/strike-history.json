@@ -1,0 +1,1058 @@
+{
+  "metadata": {
+    "title": "NZ Lotto Strike official results archive",
+    "publisher": "Lotto NZ",
+    "retrievedAt": "2026-11-18T01:33:40.689Z",
+    "verification": "Retrieved from the official Lotto NZ results API. Results are structurally validated and Strike numbers are checked against the corresponding official Lotto main numbers.",
+    "sources": [
+      {
+        "url": "https://mylotto.co.nz/lotto-results",
+        "api": "https://pathway.mylotto.co.nz/api/results/v1/results/lotto/{drawNumber}",
+        "retrievedRecords": 104
+      }
+    ],
+    "recordsSha256": "e210d39b6e0d7e46df923580d144b72a89ca4af379dfb228d820293e36a2cf7d"
+  },
+  "draws": [
+    {
+      "date": "2025-11-19",
+      "drawNumber": 2535,
+      "numbers": [
+        10,
+        18,
+        29,
+        2
+      ]
+    },
+    {
+      "date": "2025-11-22",
+      "drawNumber": 2536,
+      "numbers": [
+        10,
+        2,
+        12,
+        28
+      ]
+    },
+    {
+      "date": "2025-11-26",
+      "drawNumber": 2537,
+      "numbers": [
+        5,
+        4,
+        32,
+        34
+      ]
+    },
+    {
+      "date": "2025-11-29",
+      "drawNumber": 2538,
+      "numbers": [
+        37,
+        19,
+        8,
+        33
+      ]
+    },
+    {
+      "date": "2025-12-03",
+      "drawNumber": 2539,
+      "numbers": [
+        9,
+        30,
+        40,
+        38
+      ]
+    },
+    {
+      "date": "2025-12-06",
+      "drawNumber": 2540,
+      "numbers": [
+        29,
+        4,
+        35,
+        17
+      ]
+    },
+    {
+      "date": "2025-12-10",
+      "drawNumber": 2541,
+      "numbers": [
+        13,
+        31,
+        27,
+        5
+      ]
+    },
+    {
+      "date": "2025-12-13",
+      "drawNumber": 2542,
+      "numbers": [
+        24,
+        39,
+        7,
+        18
+      ]
+    },
+    {
+      "date": "2025-12-17",
+      "drawNumber": 2543,
+      "numbers": [
+        27,
+        15,
+        22,
+        8
+      ]
+    },
+    {
+      "date": "2025-12-20",
+      "drawNumber": 2544,
+      "numbers": [
+        17,
+        14,
+        31,
+        2
+      ]
+    },
+    {
+      "date": "2025-12-24",
+      "drawNumber": 2545,
+      "numbers": [
+        18,
+        2,
+        33,
+        23
+      ]
+    },
+    {
+      "date": "2025-12-27",
+      "drawNumber": 2546,
+      "numbers": [
+        2,
+        19,
+        27,
+        26
+      ]
+    },
+    {
+      "date": "2025-12-31",
+      "drawNumber": 2547,
+      "numbers": [
+        3,
+        23,
+        11,
+        33
+      ]
+    },
+    {
+      "date": "2026-01-03",
+      "drawNumber": 2548,
+      "numbers": [
+        5,
+        8,
+        10,
+        26
+      ]
+    },
+    {
+      "date": "2026-01-07",
+      "drawNumber": 2549,
+      "numbers": [
+        6,
+        16,
+        8,
+        22
+      ]
+    },
+    {
+      "date": "2026-01-10",
+      "drawNumber": 2550,
+      "numbers": [
+        9,
+        5,
+        31,
+        40
+      ]
+    },
+    {
+      "date": "2026-01-14",
+      "drawNumber": 2551,
+      "numbers": [
+        28,
+        35,
+        25,
+        40
+      ]
+    },
+    {
+      "date": "2026-01-17",
+      "drawNumber": 2552,
+      "numbers": [
+        22,
+        31,
+        33,
+        23
+      ]
+    },
+    {
+      "date": "2026-01-21",
+      "drawNumber": 2553,
+      "numbers": [
+        10,
+        3,
+        14,
+        40
+      ]
+    },
+    {
+      "date": "2026-01-24",
+      "drawNumber": 2554,
+      "numbers": [
+        16,
+        40,
+        1,
+        21
+      ]
+    },
+    {
+      "date": "2026-01-28",
+      "drawNumber": 2555,
+      "numbers": [
+        22,
+        6,
+        25,
+        15
+      ]
+    },
+    {
+      "date": "2026-01-31",
+      "drawNumber": 2556,
+      "numbers": [
+        2,
+        35,
+        14,
+        23
+      ]
+    },
+    {
+      "date": "2026-02-04",
+      "drawNumber": 2557,
+      "numbers": [
+        37,
+        20,
+        36,
+        19
+      ]
+    },
+    {
+      "date": "2026-02-07",
+      "drawNumber": 2558,
+      "numbers": [
+        21,
+        36,
+        26,
+        24
+      ]
+    },
+    {
+      "date": "2026-02-11",
+      "drawNumber": 2559,
+      "numbers": [
+        6,
+        23,
+        18,
+        26
+      ]
+    },
+    {
+      "date": "2026-02-14",
+      "drawNumber": 2560,
+      "numbers": [
+        28,
+        7,
+        19,
+        31
+      ]
+    },
+    {
+      "date": "2026-02-18",
+      "drawNumber": 2561,
+      "numbers": [
+        4,
+        8,
+        24,
+        34
+      ]
+    },
+    {
+      "date": "2026-02-21",
+      "drawNumber": 2562,
+      "numbers": [
+        10,
+        21,
+        37,
+        14
+      ]
+    },
+    {
+      "date": "2026-02-25",
+      "drawNumber": 2563,
+      "numbers": [
+        35,
+        8,
+        24,
+        33
+      ]
+    },
+    {
+      "date": "2026-02-28",
+      "drawNumber": 2564,
+      "numbers": [
+        39,
+        23,
+        2,
+        26
+      ]
+    },
+    {
+      "date": "2026-03-04",
+      "drawNumber": 2565,
+      "numbers": [
+        6,
+        29,
+        14,
+        7
+      ]
+    },
+    {
+      "date": "2026-03-07",
+      "drawNumber": 2566,
+      "numbers": [
+        31,
+        5,
+        27,
+        32
+      ]
+    },
+    {
+      "date": "2026-03-11",
+      "drawNumber": 2567,
+      "numbers": [
+        12,
+        38,
+        22,
+        32
+      ]
+    },
+    {
+      "date": "2026-03-14",
+      "drawNumber": 2568,
+      "numbers": [
+        9,
+        10,
+        21,
+        15
+      ]
+    },
+    {
+      "date": "2026-03-18",
+      "drawNumber": 2569,
+      "numbers": [
+        33,
+        3,
+        18,
+        36
+      ]
+    },
+    {
+      "date": "2026-03-21",
+      "drawNumber": 2570,
+      "numbers": [
+        22,
+        28,
+        12,
+        11
+      ]
+    },
+    {
+      "date": "2026-03-25",
+      "drawNumber": 2571,
+      "numbers": [
+        13,
+        31,
+        22,
+        34
+      ]
+    },
+    {
+      "date": "2026-03-28",
+      "drawNumber": 2572,
+      "numbers": [
+        5,
+        38,
+        12,
+        19
+      ]
+    },
+    {
+      "date": "2026-04-01",
+      "drawNumber": 2573,
+      "numbers": [
+        30,
+        24,
+        38,
+        2
+      ]
+    },
+    {
+      "date": "2026-04-04",
+      "drawNumber": 2574,
+      "numbers": [
+        40,
+        30,
+        25,
+        9
+      ]
+    },
+    {
+      "date": "2026-04-08",
+      "drawNumber": 2575,
+      "numbers": [
+        35,
+        7,
+        29,
+        14
+      ]
+    },
+    {
+      "date": "2026-04-11",
+      "drawNumber": 2576,
+      "numbers": [
+        8,
+        25,
+        29,
+        38
+      ]
+    },
+    {
+      "date": "2026-04-15",
+      "drawNumber": 2577,
+      "numbers": [
+        5,
+        33,
+        29,
+        40
+      ]
+    },
+    {
+      "date": "2026-04-18",
+      "drawNumber": 2578,
+      "numbers": [
+        34,
+        1,
+        2,
+        9
+      ]
+    },
+    {
+      "date": "2026-04-22",
+      "drawNumber": 2579,
+      "numbers": [
+        1,
+        28,
+        19,
+        34
+      ]
+    },
+    {
+      "date": "2026-04-25",
+      "drawNumber": 2580,
+      "numbers": [
+        32,
+        14,
+        1,
+        24
+      ]
+    },
+    {
+      "date": "2026-04-29",
+      "drawNumber": 2581,
+      "numbers": [
+        7,
+        21,
+        31,
+        12
+      ]
+    },
+    {
+      "date": "2026-05-02",
+      "drawNumber": 2582,
+      "numbers": [
+        25,
+        14,
+        17,
+        15
+      ]
+    },
+    {
+      "date": "2026-05-06",
+      "drawNumber": 2583,
+      "numbers": [
+        22,
+        16,
+        3,
+        4
+      ]
+    },
+    {
+      "date": "2026-05-09",
+      "drawNumber": 2584,
+      "numbers": [
+        18,
+        12,
+        26,
+        3
+      ]
+    },
+    {
+      "date": "2026-05-13",
+      "drawNumber": 2585,
+      "numbers": [
+        14,
+        6,
+        28,
+        2
+      ]
+    },
+    {
+      "date": "2026-05-16",
+      "drawNumber": 2586,
+      "numbers": [
+        34,
+        8,
+        17,
+        6
+      ]
+    },
+    {
+      "date": "2026-05-20",
+      "drawNumber": 2587,
+      "numbers": [
+        20,
+        10,
+        14,
+        8
+      ]
+    },
+    {
+      "date": "2026-05-23",
+      "drawNumber": 2588,
+      "numbers": [
+        22,
+        34,
+        11,
+        24
+      ]
+    },
+    {
+      "date": "2026-05-27",
+      "drawNumber": 2589,
+      "numbers": [
+        21,
+        17,
+        27,
+        32
+      ]
+    },
+    {
+      "date": "2026-05-30",
+      "drawNumber": 2590,
+      "numbers": [
+        10,
+        8,
+        39,
+        29
+      ]
+    },
+    {
+      "date": "2026-06-03",
+      "drawNumber": 2591,
+      "numbers": [
+        1,
+        9,
+        36,
+        13
+      ]
+    },
+    {
+      "date": "2026-06-06",
+      "drawNumber": 2592,
+      "numbers": [
+        39,
+        29,
+        22,
+        40
+      ]
+    },
+    {
+      "date": "2026-06-10",
+      "drawNumber": 2593,
+      "numbers": [
+        37,
+        17,
+        12,
+        7
+      ]
+    },
+    {
+      "date": "2026-06-13",
+      "drawNumber": 2594,
+      "numbers": [
+        32,
+        7,
+        37,
+        13
+      ]
+    },
+    {
+      "date": "2026-06-17",
+      "drawNumber": 2595,
+      "numbers": [
+        3,
+        37,
+        31,
+        7
+      ]
+    },
+    {
+      "date": "2026-06-20",
+      "drawNumber": 2596,
+      "numbers": [
+        28,
+        9,
+        30,
+        6
+      ]
+    },
+    {
+      "date": "2026-06-24",
+      "drawNumber": 2597,
+      "numbers": [
+        7,
+        36,
+        12,
+        32
+      ]
+    },
+    {
+      "date": "2026-06-27",
+      "drawNumber": 2598,
+      "numbers": [
+        7,
+        29,
+        2,
+        21
+      ]
+    },
+    {
+      "date": "2026-07-01",
+      "drawNumber": 2599,
+      "numbers": [
+        7,
+        11,
+        1,
+        35
+      ]
+    },
+    {
+      "date": "2026-07-04",
+      "drawNumber": 2600,
+      "numbers": [
+        17,
+        15,
+        2,
+        26
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "drawNumber": 2601,
+      "numbers": [
+        28,
+        35,
+        12,
+        40
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "drawNumber": 2602,
+      "numbers": [
+        21,
+        26,
+        10,
+        40
+      ]
+    },
+    {
+      "date": "2026-07-15",
+      "drawNumber": 2603,
+      "numbers": [
+        6,
+        20,
+        10,
+        14
+      ]
+    },
+    {
+      "date": "2026-07-18",
+      "drawNumber": 2604,
+      "numbers": [
+        30,
+        28,
+        34,
+        31
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "drawNumber": 2605,
+      "numbers": [
+        30,
+        3,
+        26,
+        18
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "drawNumber": 2606,
+      "numbers": [
+        1,
+        12,
+        18,
+        29
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "drawNumber": 2607,
+      "numbers": [
+        21,
+        32,
+        35,
+        19
+      ]
+    },
+    {
+      "date": "2026-08-01",
+      "drawNumber": 2608,
+      "numbers": [
+        30,
+        26,
+        8,
+        24
+      ]
+    },
+    {
+      "date": "2026-08-05",
+      "drawNumber": 2609,
+      "numbers": [
+        13,
+        37,
+        24,
+        4
+      ]
+    },
+    {
+      "date": "2026-08-08",
+      "drawNumber": 2610,
+      "numbers": [
+        21,
+        24,
+        25,
+        9
+      ]
+    },
+    {
+      "date": "2026-08-12",
+      "drawNumber": 2611,
+      "numbers": [
+        28,
+        19,
+        13,
+        8
+      ]
+    },
+    {
+      "date": "2026-08-15",
+      "drawNumber": 2612,
+      "numbers": [
+        22,
+        14,
+        32,
+        40
+      ]
+    },
+    {
+      "date": "2026-08-19",
+      "drawNumber": 2613,
+      "numbers": [
+        13,
+        20,
+        19,
+        37
+      ]
+    },
+    {
+      "date": "2026-08-22",
+      "drawNumber": 2614,
+      "numbers": [
+        40,
+        14,
+        37,
+        22
+      ]
+    },
+    {
+      "date": "2026-08-26",
+      "drawNumber": 2615,
+      "numbers": [
+        39,
+        27,
+        14,
+        11
+      ]
+    },
+    {
+      "date": "2026-08-29",
+      "drawNumber": 2616,
+      "numbers": [
+        2,
+        20,
+        5,
+        24
+      ]
+    },
+    {
+      "date": "2026-09-02",
+      "drawNumber": 2617,
+      "numbers": [
+        32,
+        38,
+        4,
+        25
+      ]
+    },
+    {
+      "date": "2026-09-05",
+      "drawNumber": 2618,
+      "numbers": [
+        3,
+        34,
+        14,
+        16
+      ]
+    },
+    {
+      "date": "2026-09-09",
+      "drawNumber": 2619,
+      "numbers": [
+        4,
+        34,
+        20,
+        7
+      ]
+    },
+    {
+      "date": "2026-09-12",
+      "drawNumber": 2620,
+      "numbers": [
+        4,
+        38,
+        26,
+        40
+      ]
+    },
+    {
+      "date": "2026-09-16",
+      "drawNumber": 2621,
+      "numbers": [
+        1,
+        20,
+        29,
+        10
+      ]
+    },
+    {
+      "date": "2026-09-19",
+      "drawNumber": 2622,
+      "numbers": [
+        37,
+        7,
+        35,
+        11
+      ]
+    },
+    {
+      "date": "2026-09-23",
+      "drawNumber": 2623,
+      "numbers": [
+        6,
+        27,
+        4,
+        9
+      ]
+    },
+    {
+      "date": "2026-09-26",
+      "drawNumber": 2624,
+      "numbers": [
+        19,
+        5,
+        21,
+        12
+      ]
+    },
+    {
+      "date": "2026-09-30",
+      "drawNumber": 2625,
+      "numbers": [
+        30,
+        19,
+        8,
+        1
+      ]
+    },
+    {
+      "date": "2026-10-03",
+      "drawNumber": 2626,
+      "numbers": [
+        17,
+        4,
+        5,
+        18
+      ]
+    },
+    {
+      "date": "2026-10-07",
+      "drawNumber": 2627,
+      "numbers": [
+        39,
+        7,
+        28,
+        18
+      ]
+    },
+    {
+      "date": "2026-10-10",
+      "drawNumber": 2628,
+      "numbers": [
+        35,
+        22,
+        27,
+        13
+      ]
+    },
+    {
+      "date": "2026-10-14",
+      "drawNumber": 2629,
+      "numbers": [
+        19,
+        22,
+        34,
+        37
+      ]
+    },
+    {
+      "date": "2026-10-17",
+      "drawNumber": 2630,
+      "numbers": [
+        1,
+        34,
+        4,
+        9
+      ]
+    },
+    {
+      "date": "2026-10-21",
+      "drawNumber": 2631,
+      "numbers": [
+        37,
+        33,
+        6,
+        4
+      ]
+    },
+    {
+      "date": "2026-10-24",
+      "drawNumber": 2632,
+      "numbers": [
+        26,
+        21,
+        28,
+        24
+      ]
+    },
+    {
+      "date": "2026-10-28",
+      "drawNumber": 2633,
+      "numbers": [
+        40,
+        30,
+        10,
+        29
+      ]
+    },
+    {
+      "date": "2026-10-31",
+      "drawNumber": 2634,
+      "numbers": [
+        20,
+        8,
+        6,
+        31
+      ]
+    },
+    {
+      "date": "2026-11-04",
+      "drawNumber": 2635,
+      "numbers": [
+        8,
+        32,
+        17,
+        14
+      ]
+    },
+    {
+      "date": "2026-11-07",
+      "drawNumber": 2636,
+      "numbers": [
+        7,
+        23,
+        4,
+        29
+      ]
+    },
+    {
+      "date": "2026-11-11",
+      "drawNumber": 2637,
+      "numbers": [
+        30,
+        34,
+        16,
+        27
+      ]
+    },
+    {
+      "date": "2026-11-14",
+      "drawNumber": 2638,
+      "numbers": [
+        20,
+        14,
+        3,
+        26
+      ]
+    }
+  ]
+}
