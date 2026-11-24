@@ -28,6 +28,21 @@ export function parseOfficialResult(result) {
   return { draw, strike, currentPowerball: modeled ? null : { date, drawNumber, number: powerball } };
 }
 
+export function latestLoadedLottoDraw(draws, officialResults) {
+  const draw = draws.at(-1);
+  if (!draw) throw new Error('At least one Lotto draw is required.');
+  const match = officialResults.find(result => {
+    const official = parseOfficialResult(result).draw;
+    return official.date === draw.date && official.bonus === draw.bonus && official.main.join(',') === draw.main.join(',');
+  });
+  const official = match ? parseOfficialResult(match) : null;
+  return {
+    draw,
+    drawNumber: official?.strike.drawNumber ?? null,
+    powerball: official?.currentPowerball?.number ?? draw.powerball,
+  };
+}
+
 export function mergeOfficialResults(dataset, strikeDataset, results) {
   if (!dataset || !strikeDataset) throw new Error('Both Lotto and Strike history must be loaded before updating.');
   if (!Array.isArray(results) || !results.length) throw new Error('No official results were supplied.');

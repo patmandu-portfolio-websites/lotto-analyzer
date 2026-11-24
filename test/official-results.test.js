@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDraws } from '../src/data.js';
-import { fetchOfficialUpdates, mergeOfficialResults, parseOfficialResult } from '../src/official-results.js';
+import { fetchOfficialUpdates, latestLoadedLottoDraw, mergeOfficialResults, parseOfficialResult } from '../src/official-results.js';
 import { validateStrikeHistory } from '../src/strike.js';
 
 const result = (date, drawNumber, powerball = '08') => ({
@@ -28,6 +28,19 @@ test('merges official Lotto, bonus and ordered Strike while keeping current Powe
   assert.deepEqual(merged.strikeDraws.at(-1).numbers, [4, 2, 1, 3]);
   const again = mergeOfficialResults(merged.validated, { draws: merged.strikeDraws }, [third, second, first]);
   assert.equal(again.newLotto + again.newStrike + again.filledPowerballs, 0);
+});
+
+test('latest loaded draw uses only its matching official Powerball', () => {
+  const merged = mergeOfficialResults(dataset(), strikeDataset(), [third, second, first]);
+  const latest = latestLoadedLottoDraw(merged.validated.draws, [first, second, third]);
+  assert.equal(latest.draw.date, '2026-01-10');
+  assert.equal(latest.drawNumber, 102);
+  assert.equal(latest.powerball, 2);
+  assert.equal(latestLoadedLottoDraw(merged.validated.draws, [first]).powerball, null);
+  const changed = { ...latest.draw, bonus: 8 };
+  assert.equal(latestLoadedLottoDraw([changed], [third]).powerball, null);
+  const historical = { date: '2025-01-01', main: [1, 2, 3, 4, 5, 6], bonus: 7, powerball: 9 };
+  assert.equal(latestLoadedLottoDraw([historical], []).powerball, 9);
 });
 
 test('rejects malformed, conflicting and incomplete results without modifying loaded data', () => {

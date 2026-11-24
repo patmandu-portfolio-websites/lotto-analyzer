@@ -4,7 +4,7 @@ import { analyze, CONSECUTIVE_PROBABILITY, ODD_PROBABILITIES, TESTS, TEST_VERSIO
 import { parseCSV, toCSV, validateDraws } from './data.js';
 import { generateSelections } from './selections.js';
 import { analyzeStrike, generateStrikeSelections, STRIKE_ODDS, validateStrikeHistory } from './strike.js';
-import { fetchOfficialUpdates, mergeOfficialResults, OFFICIAL_RESULTS_STORAGE_KEY, parseOfficialResult } from './official-results.js';
+import { fetchOfficialUpdates, latestLoadedLottoDraw, mergeOfficialResults, OFFICIAL_RESULTS_STORAGE_KEY, parseOfficialResult } from './official-results.js';
 
 const STREAMS = { main: { label: 'Main numbers', pool: 40, picks: 6 }, bonus: { label: 'Bonus ball', pool: 40, picks: 1 }, powerball: { label: 'Powerball', pool: 10, picks: 1 } };
 const TABS = [
@@ -123,6 +123,7 @@ export default function App() {
 
   const draws = useMemo(() => dataset ? dataset.draws.filter(draw => year === 'all' || draw.date.startsWith(year)) : [], [dataset, year]);
   const analysis = useMemo(() => draws.length ? analyze(draws) : null, [draws]);
+  const latestLoaded = useMemo(() => dataset ? latestLoadedLottoDraw(dataset.draws, officialResults) : null, [dataset, officialResults]);
   const currentPowerballs = useMemo(() => officialResults.map(result => parseOfficialResult(result).currentPowerball)
     .filter(record => record && (year === 'all' || record.date.startsWith(year)))
     .sort((a, b) => a.date.localeCompare(b.date)), [officialResults, year]);
@@ -294,6 +295,8 @@ export default function App() {
         {tab !== 'strike' && excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Historical Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. The 10-ball model covers 2008–2025; imported 2026 Powerballs are shown separately and are not included in its tests.</p></div>}
         {tab !== 'strike' && streamCount === 0 && <div className="warning-banner">No historical 10-ball Powerball records in this window. Imported 2026 results are shown separately when Powerball is selected.</div>}
 
+        {tab === 'overview' && <LatestLottoDraw result={latestLoaded} />}
+
         {tab !== 'method' && tab !== 'strike' && <section className="stat-grid" aria-label="Key statistics">
           <StatCard icon={Database} label="DRAWS ANALYZED" value={format(streamCount)} detail={`${streamInfo.label} · ${streamInfo.picks} of ${streamInfo.pool}`} />
           <StatCard icon={Dices} label="SIMULATED HISTORIES" value={simulation ? format(simulation.iterations) : `${Math.round(progress * 100)}%`} detail={simulation ? 'Same draw count. Fair-draw model.' : 'Running in a background worker…'} />
@@ -307,7 +310,7 @@ export default function App() {
           <SelectionPanel selections={selections} stream={stream} onRegenerate={() => setSelectionSeed(seed => (seed + 1) >>> 0)} />
           {stream === 'powerball' && <CurrentPowerballPanel records={currentPowerballs} />}
           <section className="panel frequency-panel"><PanelHeading icon={BarChart3} title="Every number has a story" subtitle={`${streamInfo.label} · observed frequency against the fair-draw model`} action={<button className="text-button" onClick={() => setTab('numbers')}>Explore numbers <ArrowRight size={14} /></button>} /><ChartLegend /><FrequencyChart numbers={numbers} envelope={simulation?.envelopes[stream]} expected={streamCount * streamInfo.picks / streamInfo.pool} /><p className="chart-footnote">The grey intervals are pointwise 95% simulation bands, not simultaneous limits. Some bars can fall outside by chance; use the global tests above.</p></section>
-          <div className="bottom-grid"><section className="panel"><PanelHeading icon={Hash} title="Latest draw in this window" subtitle={dateFormat(latest.date)} /><div className="latest-balls">{latest.main.map(n => <Ball key={n} number={n} />)}<div className="special-ball"><Ball number={latest.bonus} /><small>BONUS</small></div><div className="special-ball power"><span className="ball">{currentPowerballs.find(record => record.date === latest.date)?.number ?? latest.powerball ?? '—'}</span><small>POWERBALL</small></div></div><p className="chart-footnote">Not a live feed. Imported 2026 Powerballs are displayed here but kept separate from historical 10-ball analysis. Older records come from the third-party snapshot.</p></section><section className="panel insight-panel"><div className="insight-icon"><Info size={21} /></div><div><h3>“Due” isn’t a probability.</h3><p>Even after a long absence, each main number still has a 6 in 40 chance of appearing in the next fair draw.</p><button className="text-button" onClick={() => setTab('method')}>Understand the model <ArrowRight size={13} /></button></div></section></div>
+          <section className="panel insight-panel"><div className="insight-icon"><Info size={21} /></div><div><h3>“Due” isn’t a probability.</h3><p>Even after a long absence, each main number still has a 6 in 40 chance of appearing in the next fair draw.</p><button className="text-button" onClick={() => setTab('method')}>Understand the model <ArrowRight size={13} /></button></div></section>
         </>}
 
         {tab === 'numbers' && <>
@@ -370,6 +373,19 @@ export default function App() {
       </main>
     </div>
   </div>;
+}
+
+function LatestLottoDraw({ result }) {
+  const { draw, drawNumber, powerball } = result;
+  return <section className="panel latest-draw-panel" aria-labelledby="latest-lotto-heading">
+    <div className="panel-heading"><div><h2 id="latest-lotto-heading"><Hash size={18} />Latest loaded Lotto draw</h2><p>{drawNumber !== null ? `Draw ${drawNumber} · ` : ''}{dateFormat(draw.date)} · independent of the history filter</p></div></div>
+    <div className="latest-balls" aria-label={`Lotto numbers ${draw.main.join(', ')}; bonus ${draw.bonus}; Powerball ${powerball ?? 'unavailable'}`}>
+      {draw.main.map(number => <Ball key={number} number={number} />)}
+      <div className="special-ball"><Ball number={draw.bonus} /><small>BONUS</small></div>
+      <div className="special-ball power">{powerball === null ? <span className="ball">—</span> : <Ball number={powerball} />}<small>POWERBALL</small></div>
+    </div>
+    <p className="chart-footnote">{powerball === null ? 'Powerball is unavailable for this draw in the loaded data. Use Import latest results to retrieve available official results.' : 'Powerball is shown with its matching draw; current-era results remain separate from the historical 10-ball analysis.'} The display is not a live feed; use Import latest results to update it.</p>
+  </section>;
 }
 
 function CurrentPowerballPanel({ records }) {

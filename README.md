@@ -150,6 +150,11 @@ errors and unsupported Powerball rule eras reject the entire update without
 changing the loaded data. Results after 2026 require rule-range review before
 they can be imported. The button does not run automatically.
 
+The Overview displays the latest loaded Lotto draw with its bonus and matching
+Powerball, independent of the selected analysis year. If that Powerball is not
+available in the loaded data, it is shown as unavailable. Use the import button
+to update the display; it is not a live feed.
+
 Successfully imported official records are stored in the browser's local storage
 and revalidated on reload; they do not overwrite the bundled files and are not
 shared across browsers or devices. **Restore bundled history** clears those saved
