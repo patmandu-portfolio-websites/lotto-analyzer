@@ -15,8 +15,16 @@ npm run dev
 
 Open the localhost URL printed by Vite. `npm run build` creates the production
 bundle; `npm run preview` serves it. `npm test` runs the statistical and data tests.
-There is no backend, account, analytics service, or betting integration. Google
-Fonts supplies the typefaces; system sans-serif fonts are used if unavailable.
+The development and preview servers include a same-origin proxy for official
+results. The production server runs with `npm start` after building. There are no
+accounts, analytics service, or betting integration. Google Fonts supplies the
+typefaces; system sans-serif fonts are used if unavailable.
+
+For a Render **Web Service**, use `npm install && npm run build` as the build
+command and `npm start` as the start command. Render supplies `PORT`. A static
+site alone cannot run the update proxy; browser access to the official API is
+restricted. The server serves the built app and proxies only Lotto NZ result
+requests; result data is saved in each user's browser, not on the Render server.
 
 ## Historical records and provenance
 
@@ -24,8 +32,10 @@ The bundled history contains **718 draws, 1 January 2020–14 November 2026**:
 627 draws from the independent Lotto.net annual Powerball archives for 2020–2025,
 plus **91 main/bonus draws** from the [2026 Lotto archive](https://www.lotto.net/new-zealand-lotto/results/2026).
 Each record keeps six main numbers, the bonus, and Powerball separate.
-All 2026 Powerballs are intentionally blank: the supplied archive contains main
-and bonus records, and other Powerball rule eras are not modeled.
+In the original snapshot, all 2026 Powerballs are blank because the supplied
+archive contains main and bonus records only. Use the update button to retrieve
+available 2026 Powerballs from the official source; they are displayed separately
+and excluded from the historical 10-ball model.
 This is a historical
 snapshot, not a live feed or the complete NZ Lotto history since 1987.
 
@@ -89,9 +99,10 @@ balls plus a bonus from the remaining 34. Powerball is independently uniform on
 1–10. Draws are independent. Simulated histories match the selected record count
 and Powerball missingness mask. Missing Powerballs are excluded from that stream's
 sequence; main and bonus are never combined with Powerball. The full window uses
-718 main/bonus draws but only 627 Powerball observations; selecting 2026 alone
-runs eight tests and no Powerball tests. The UI distinguishes intentionally
-excluded outside-era Powerballs from unexpectedly missing modeled-era values.
+718 main/bonus draws but only 627 Powerball observations before any updates;
+selecting 2026 alone runs eight tests and no Powerball tests. Imported 2026
+Powerballs are kept out of this model. Missing modeled-era Powerballs and
+outside-era exclusions are reported.
 
 All statistics measure discrepancy in the upper tail. Monte Carlo p-values use
 `(1 + count(simulated >= observed)) / (B + 1)`, including ties. **Holm correction is
@@ -125,6 +136,26 @@ this source, test suite, or implementation.
 
 ## Import and export
 
+The **Import latest results** button retrieves the latest official Lotto NZ
+draws through the same-origin proxy, including Lotto main, bonus, Powerball and
+ordered Strike. It fills missing 2026 Powerballs available from the official
+recent-results window into a separate historical-results table and fetches
+intervening draws so no new gaps are created. Current official Powerball
+selection code uses 1–14, but an instruction on the official site still says
+1–10, and the changeover date has not been verified. Consequently 2026
+Powerballs are not pooled with the 2008–2025 model, and the app provides only
+descriptive counts, not a current-era statistical test or predictions.
+The initial update may take a minute. Source conflicts, missing results, network
+errors and unsupported Powerball rule eras reject the entire update without
+changing the loaded data. Results after 2026 require rule-range review before
+they can be imported. The button does not run automatically.
+
+Successfully imported official records are stored in the browser's local storage
+and revalidated on reload; they do not overwrite the bundled files and are not
+shared across browsers or devices. **Restore bundled history** clears those saved
+updates as well as restoring the bundled Lotto/Strike datasets. The original
+snapshot hashes refer only to the original files, not the updated history.
+
 Use the Data & methodology tab to import a plain unquoted CSV:
 
 ```csv
@@ -133,21 +164,23 @@ date,n1,n2,n3,n4,n5,n6,bonus,powerball
 
 Dates must be ISO `YYYY-MM-DD`; main numbers must be six distinct integers 1–40;
 bonus must be 1–40 and outside the main six. Powerball must be 1–10 or blank.
-Powerball modeling is conservatively limited to complete 10-ball calendar years
+Powerball modeling is conservatively limited to the 10-ball years
 **2008–2025**. Powerball records outside this range are rejected even if their
 individual value is 1–10: different rule eras must not be pooled. Main/bonus
 records from other dates since the first draw (1 August 1987) can be imported with
-Powerball blank. In particular, do not analyze current 2026 Powerballs against
-this historical 10-ball model. Imports are sorted, and any
+Powerball blank. Imports are sorted, and any
 invalid or duplicate row rejects the entire file. Maximum file size is 5 MB.
 Missing scheduled dates and absent Powerballs are explicitly reported.
 
-Imports replace the dataset **in memory only**, not on disk or across reloads.
-Export loaded draws to preserve imported data; reload to restore bundled history.
+CSV imports replace the dataset **in memory only**, not on disk or across reloads.
+Export loaded draws to preserve CSV-imported data; reload to restore bundled
+history plus any saved official updates.
 All parsing and simulations happen locally in the browser. The report JSON
 captures test results and provenance, while CSV export preserves the full records.
 CSV import/export covers Lotto, bonus and Powerball only; the bundled official
-Strike history is separate and is not changed by CSV imports.
+Strike history and imported 2026 Powerballs are separate and are not changed by
+CSV imports. Current Powerballs and their official source are included in the JSON
+report, not the Lotto CSV export.
 
 ## Experimental possible numbers
 
@@ -167,8 +200,8 @@ full loaded history. The rules are fixed in `src/selections.js`, with weight
 - **Powerball:** ten independent single-ball illustrations in 1–10 using only
   supplied modeled-era Powerball records; repeats are allowed. The actual
   Powerball record count and date coverage are shown, not the longer main window.
-  A 2026-only window generates **no Powerball selections** and explains why.
-  These are historical 10-ball illustrations, not current-rule 2026 predictions.
+  A 2026-only window generates no historical 10-ball Powerball selections, even
+  when official 2026 Powerballs have been imported separately.
 - **Lotto Strike:** the separate Lotto Strike tab shows ten four-number ordered
   lines. Each position is weighted by that position's official historical count
   + 1; no number repeats within a line and duplicate lines are rejected. The

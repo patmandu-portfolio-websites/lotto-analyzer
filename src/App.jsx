@@ -4,6 +4,7 @@ import { analyze, CONSECUTIVE_PROBABILITY, ODD_PROBABILITIES, TESTS, TEST_VERSIO
 import { parseCSV, toCSV, validateDraws } from './data.js';
 import { generateSelections } from './selections.js';
 import { analyzeStrike, generateStrikeSelections, STRIKE_ODDS, validateStrikeHistory } from './strike.js';
+import { fetchOfficialUpdates, mergeOfficialResults, OFFICIAL_RESULTS_STORAGE_KEY, parseOfficialResult } from './official-results.js';
 
 const STREAMS = { main: { label: 'Main numbers', pool: 40, picks: 6 }, bonus: { label: 'Bonus ball', pool: 40, picks: 1 }, powerball: { label: 'Powerball', pool: 10, picks: 1 } };
 const TABS = [
@@ -72,9 +73,11 @@ function FrequencyChart({ numbers, envelope, expected }) {
 export default function App() {
   const [dataset, setDataset] = useState(null);
   const [strikeDataset, setStrikeDataset] = useState(null);
+  const [officialResults, setOfficialResults] = useState([]);
   const [loadError, setLoadError] = useState('');
-  const [strikeLoadError, setStrikeLoadError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [updateMessage, setUpdateMessage] = useState('');
+  const [updating, setUpdating] = useState(false);
   const [tab, setTab] = useState('overview');
   const [stream, setStream] = useState('main');
   const [year, setYear] = useState('all');
@@ -92,30 +95,37 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${import.meta.env.BASE_URL}history.json`, { signal: controller.signal }).then(response => {
-      if (!response.ok) throw new Error(`Could not load history: HTTP ${response.status}`);
+    const load = async name => {
+      const response = await fetch(`${import.meta.env.BASE_URL}${name}`, { signal: controller.signal });
+      if (!response.ok) throw new Error(`Could not load ${name}: HTTP ${response.status}`);
       return response.json();
-    }).then(data => {
-      const validated = validateDraws(data.draws);
-      setDataset({ ...validated, metadata: data.metadata });
+    };
+    Promise.all([load('history.json'), load('strike-history.json')]).then(([history, strikeHistory]) => {
+      let lotto = { ...validateDraws(history.draws), metadata: history.metadata };
+      let strike = { ...strikeHistory, draws: validateStrikeHistory(strikeHistory.draws) };
+      try {
+        const saved = localStorage.getItem(OFFICIAL_RESULTS_STORAGE_KEY);
+        if (saved) {
+          const data = JSON.parse(saved);
+          const merged = mergeOfficialResults(lotto, strike, data.results);
+          lotto = { ...merged.validated, metadata: { ...lotto.metadata, officialUpdate: data.retrievedAt } };
+          strike = { ...strike, draws: merged.strikeDraws, metadata: { ...strike.metadata, officialUpdate: data.retrievedAt } };
+          setOfficialResults(data.results);
+        }
+      } catch (error) {
+        setActionError(`Saved official results could not be restored: ${error.message}. Use Restore bundled history to remove them.`);
+      }
+      setDataset(lotto);
+      setStrikeDataset(strike);
     }).catch(error => { if (error.name !== 'AbortError') setLoadError(error.message); });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${import.meta.env.BASE_URL}strike-history.json`, { signal: controller.signal }).then(response => {
-      if (!response.ok) throw new Error(`Could not load official Strike history: HTTP ${response.status}`);
-      return response.json();
-    }).then(data => {
-      const validated = validateStrikeHistory(data.draws);
-      setStrikeDataset({ ...data, draws: validated });
-    }).catch(error => { if (error.name !== 'AbortError') setStrikeLoadError(error.message); });
     return () => controller.abort();
   }, []);
 
   const draws = useMemo(() => dataset ? dataset.draws.filter(draw => year === 'all' || draw.date.startsWith(year)) : [], [dataset, year]);
   const analysis = useMemo(() => draws.length ? analyze(draws) : null, [draws]);
+  const currentPowerballs = useMemo(() => officialResults.map(result => parseOfficialResult(result).currentPowerball)
+    .filter(record => record && (year === 'all' || record.date.startsWith(year)))
+    .sort((a, b) => a.date.localeCompare(b.date)), [officialResults, year]);
   const strikeDraws = useMemo(() => strikeDataset ? strikeDataset.draws.filter(draw => year === 'all' || draw.date.startsWith(year)) : [], [strikeDataset, year]);
   const strikeAnalysis = useMemo(() => strikeDraws.length ? analyzeStrike(strikeDraws) : null, [strikeDraws]);
   const strikeSelections = useMemo(() => {
@@ -128,7 +138,7 @@ export default function App() {
     return Object.fromEntries(Object.keys(STREAMS).map(key => {
       const records = key === 'powerball' ? draws.filter(draw => draw.powerball !== null) : draws;
       const window = { records: records.length, from: records[0]?.date ?? null, to: records.at(-1)?.date ?? null };
-      if (!records.length) return [key, { stream: key, window, unavailable: 'No modeled Powerball records in this window. Select 2020–2025 or all loaded years. 2026 Powerballs are excluded; no selections have been generated.' }];
+      if (!records.length) return [key, { stream: key, window, unavailable: 'No historical 10-ball Powerball records in this window. Current official Powerballs are shown separately below.' }];
       try { return [key, { ...generateSelections(analysis.streams[key].map(number => number.count), selectionSeed, key), window }]; }
       catch (error) { return [key, { stream: key, window, error: error.message }]; }
     }));
@@ -171,6 +181,47 @@ export default function App() {
     event.target.value = '';
   }
 
+  async function updateOfficialResults() {
+    setUpdating(true);
+    setActionError('');
+    setUpdateMessage('');
+    try {
+      const fetched = await fetchOfficialUpdates(dataset, strikeDataset, officialResults);
+      const merged = mergeOfficialResults(dataset, strikeDataset, fetched);
+      const saved = localStorage.getItem(OFFICIAL_RESULTS_STORAGE_KEY);
+      const previous = saved ? JSON.parse(saved).results : [];
+      if (!Array.isArray(previous)) throw new Error('Saved official results have an invalid format.');
+      const results = new Map(previous.map(result => [result.lotto.drawNumber, result]));
+      for (const result of fetched) {
+        const previousResult = results.get(result.lotto.drawNumber);
+        if (previousResult && parseOfficialResult(previousResult).currentPowerball?.number !== parseOfficialResult(result).currentPowerball?.number) {
+          throw new Error(`Official Powerball result changed for draw ${result.lotto.drawNumber}; review it before importing.`);
+        }
+        results.set(result.lotto.drawNumber, result);
+      }
+      const retrievedAt = new Date().toISOString();
+      localStorage.setItem(OFFICIAL_RESULTS_STORAGE_KEY, JSON.stringify({ retrievedAt, results: [...results.values()] }));
+      setSimulation(null);
+      setOfficialResults([...results.values()]);
+      setDataset({ ...merged.validated, metadata: { ...dataset.metadata, officialUpdate: retrievedAt } });
+      setStrikeDataset({ ...strikeDataset, draws: merged.strikeDraws, metadata: { ...strikeDataset.metadata, officialUpdate: retrievedAt } });
+      setYear('all');
+      const currentCount = [...results.values()].filter(result => parseOfficialResult(result).currentPowerball).length;
+      setUpdateMessage(`Official results updated through ${dateFormat(parseOfficialResult(fetched[0]).draw.date)}: ${merged.newLotto} new Lotto draws, ${merged.newStrike} new Strike draws, ${merged.filledPowerballs} historical Powerballs filled and ${currentCount} separate current Powerball results saved in this browser.`);
+    } catch (error) {
+      setActionError(`Update failed: ${error.message}`);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  function restoreBundledHistory() {
+    try {
+      localStorage.removeItem(OFFICIAL_RESULTS_STORAGE_KEY);
+      location.reload();
+    } catch (error) { setActionError(`Could not clear saved official results: ${error.message}`); }
+  }
+
   function rerun(event) {
     event.preventDefault();
     if (!/^\d+$/.test(seedInput) || Number(seedInput) > 4294967295) {
@@ -190,6 +241,8 @@ export default function App() {
       tests: simulation.tests.map(({ samples, ...test }) => test),
       selections,
       selectionsByStream,
+      currentPowerballs,
+      officialResultsSource: dataset.metadata.officialUpdate ? { url: 'https://mylotto.co.nz/lotto-results', api: 'https://pathway.mylotto.co.nz/api/results/v1/results/lotto', retrievedAt: dataset.metadata.officialUpdate } : null,
       strikeHistory: strikeDataset ? {
         source: strikeDataset.metadata,
         window: { from: strikeDraws[0]?.date ?? null, to: strikeDraws.at(-1)?.date ?? null, draws: strikeDraws.length, year },
@@ -231,34 +284,37 @@ export default function App() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="mobile-toggle icon-button" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21} /></button><span>Workspace</span><span className="slash">/</span><strong>{TABS.find(item => item.id === tab).label}</strong></div><div className="topbar-right"><span className="research-badge"><span /> RESEARCH MODE</span><button className="icon-button help-button" aria-label="Read methodology" onClick={() => setTab('method')}><CircleHelp size={19} /></button><span className="avatar">LL</span></div></header>
       <main>
-        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div><button className="button secondary export-button" disabled={!simulation} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></section>
+        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div><div className="heading-actions"><button className="button primary" disabled={updating || !strikeDataset} onClick={updateOfficialResults}><RefreshCw size={16} /> {updating ? 'Importing results…' : 'Import latest results'}</button><button className="button secondary export-button" disabled={!simulation || updating} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></div></section>
 
         <section className="filter-bar" aria-label="Analysis filters">{tab !== 'strike' && <div className="segmented" aria-label="Ball type">{Object.entries(STREAMS).map(([key, info]) => <button key={key} aria-pressed={stream === key} className={stream === key ? 'selected' : ''} onClick={() => changeStream(key)}>{info.label}</button>)}</div>}<div className="range-control"><span>DRAW HISTORY</span><label className="select-wrap"><select aria-label="Draw history period" value={year} onChange={event => setYear(event.target.value)}><option value="all">All loaded years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><ChevronDown size={14} /></label></div></section>
         <div className="dataset-caption"><Database size={13} />{tab === 'strike' ? <><span>{strikeDraws.length ? `${dateFormat(strikeDraws[0].date)} – ${dateFormat(strikeDraws.at(-1).date)}` : 'No official Strike results in this period'}</span><span className="caption-dot">·</span><span>{format(strikeDraws.length)} Strike results</span></> : <><span>{dateFormat(draws[0].date)} – {dateFormat(latest.date)}</span><span className="caption-dot">·</span><span>{format(draws.length)} draws in view</span></>}<button onClick={() => setTab('method')}>Source & validation <ArrowRight size={12} /></button></div>
         {actionError && <div className="error-banner" role="alert"><span>{actionError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setActionError('')}><X size={17} /></button></div>}
+        {(updating || updateMessage) && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>{updating ? 'Retrieving and validating official Lotto NZ results. This may take a minute for the first update.' : updateMessage}</p></div>}
         {tab !== 'strike' && auditWarnings > 0 && <div className="warning-banner" role="status"><Info size={17} /><span>Data review needed: {audit.missingDates.length} scheduled dates missing, {audit.unexpectedDates.length} off-schedule dates, {unexpectedMissingPowerball} missing modeled-era Powerballs. Gaps count observed records, not missing draws.</span><button onClick={() => setTab('method')}>Review</button></div>}
-        {tab !== 'strike' && excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. 2026 main and bonus balls are included; 2026 Powerballs are intentionally excluded from the historical 10-ball model. Powerball tests use only supplied modeled-era records.</p></div>}
-        {tab !== 'strike' && streamCount === 0 && <div className="warning-banner">No Powerball records in this window. Select another ball type or import Powerball data.</div>}
+        {tab !== 'strike' && excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Historical Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. The 10-ball model covers 2008–2025; imported 2026 Powerballs are shown separately and are not included in its tests.</p></div>}
+        {tab !== 'strike' && streamCount === 0 && <div className="warning-banner">No historical 10-ball Powerball records in this window. Imported 2026 results are shown separately when Powerball is selected.</div>}
 
         {tab !== 'method' && tab !== 'strike' && <section className="stat-grid" aria-label="Key statistics">
           <StatCard icon={Database} label="DRAWS ANALYZED" value={format(streamCount)} detail={`${streamInfo.label} · ${streamInfo.picks} of ${streamInfo.pool}`} />
           <StatCard icon={Dices} label="SIMULATED HISTORIES" value={simulation ? format(simulation.iterations) : `${Math.round(progress * 100)}%`} detail={simulation ? 'Same draw count. Fair-draw model.' : 'Running in a background worker…'} />
           <StatCard icon={GitCompareArrows} label="RANDOMNESS CHECK" value={!simulation ? 'Testing…' : unusual.length ? `${unusual.length} flagged` : 'Within expectations'} detail={!simulation ? 'Comparing the full test family' : 'All streams · Holm-adjusted α = 0.05'} compact status={Boolean(simulation && !unusual.length)} />
-          <StatCard icon={ShieldCheck} label="RECORD CHECKS" value={auditWarnings ? 'Review needed' : 'Structure checked'} detail="Third-party source · not officially verified" compact />
+          <StatCard icon={ShieldCheck} label="RECORD CHECKS" value={auditWarnings ? 'Review needed' : 'Structure checked'} detail="Mixed sources · see methodology" compact />
         </section>}
 
         {(tab === 'overview') && <>
           <section className="experiment-card"><div className="experiment-copy"><span className="pill"><Sparkles size={13} /> THE IMPORTANT QUESTION</span><h2>Is it a pattern.<br />Or just probability?</h2><p>A number can appear often by chance. We compare this history with thousands of equally long, randomly generated histories to see what really stands out.</p><a href="#random-comparison">Put the patterns to the test <ArrowRight size={15} /></a></div><div className="experiment-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><span className="art-dot dot-one" /><span className="art-dot dot-two" /><div className="art-ball ball-one">07</div><div className="art-ball ball-two">23</div><div className="art-ball ball-three">36</div><span className="art-label"><Dices size={14} /> A fair comparison.</span></div></section>
           <RandomComparison {...{ simulation, simulationError, progress, selectedTest, tests, setTestId, iterations, setIterations, seedInput, setSeedInput, rerun }} />
           <SelectionPanel selections={selections} stream={stream} onRegenerate={() => setSelectionSeed(seed => (seed + 1) >>> 0)} />
+          {stream === 'powerball' && <CurrentPowerballPanel records={currentPowerballs} />}
           <section className="panel frequency-panel"><PanelHeading icon={BarChart3} title="Every number has a story" subtitle={`${streamInfo.label} · observed frequency against the fair-draw model`} action={<button className="text-button" onClick={() => setTab('numbers')}>Explore numbers <ArrowRight size={14} /></button>} /><ChartLegend /><FrequencyChart numbers={numbers} envelope={simulation?.envelopes[stream]} expected={streamCount * streamInfo.picks / streamInfo.pool} /><p className="chart-footnote">The grey intervals are pointwise 95% simulation bands, not simultaneous limits. Some bars can fall outside by chance; use the global tests above.</p></section>
-          <div className="bottom-grid"><section className="panel"><PanelHeading icon={Hash} title="Latest draw in this window" subtitle={dateFormat(latest.date)} /><div className="latest-balls">{latest.main.map(n => <Ball key={n} number={n} />)}<div className="special-ball"><Ball number={latest.bonus} /><small>BONUS</small></div><div className="special-ball power"><span className="ball">{latest.powerball ?? '—'}</span><small>POWERBALL</small></div></div><p className="chart-footnote">Not a live feed. Source records are unverified third-party history.</p></section><section className="panel insight-panel"><div className="insight-icon"><Info size={21} /></div><div><h3>“Due” isn’t a probability.</h3><p>Even after a long absence, each main number still has a 6 in 40 chance of appearing in the next fair draw.</p><button className="text-button" onClick={() => setTab('method')}>Understand the model <ArrowRight size={13} /></button></div></section></div>
+          <div className="bottom-grid"><section className="panel"><PanelHeading icon={Hash} title="Latest draw in this window" subtitle={dateFormat(latest.date)} /><div className="latest-balls">{latest.main.map(n => <Ball key={n} number={n} />)}<div className="special-ball"><Ball number={latest.bonus} /><small>BONUS</small></div><div className="special-ball power"><span className="ball">{currentPowerballs.find(record => record.date === latest.date)?.number ?? latest.powerball ?? '—'}</span><small>POWERBALL</small></div></div><p className="chart-footnote">Not a live feed. Imported 2026 Powerballs are displayed here but kept separate from historical 10-ball analysis. Older records come from the third-party snapshot.</p></section><section className="panel insight-panel"><div className="insight-icon"><Info size={21} /></div><div><h3>“Due” isn’t a probability.</h3><p>Even after a long absence, each main number still has a 6 in 40 chance of appearing in the next fair draw.</p><button className="text-button" onClick={() => setTab('method')}>Understand the model <ArrowRight size={13} /></button></div></section></div>
         </>}
 
         {tab === 'numbers' && <>
           <SelectionPanel selections={selections} stream={stream} onRegenerate={() => setSelectionSeed(seed => (seed + 1) >>> 0)} />
+          {stream === 'powerball' && <CurrentPowerballPanel records={currentPowerballs} />}
           <section className="panel"><PanelHeading icon={BarChart3} title="Number frequencies" subtitle={`${streamInfo.label} · expected appearances per number: ${format(streamCount * streamInfo.picks / streamInfo.pool)}`} /><ChartLegend /><FrequencyChart numbers={numbers} envelope={simulation?.envelopes[stream]} expected={streamCount * streamInfo.picks / streamInfo.pool} /><p className="chart-footnote">Pointwise bands are descriptive. A bar outside a band is not itself a corrected statistical finding.</p></section>
-          <div className="mini-insights"><span>Most frequent: <strong>{topNumber.number} · {topNumber.count} appearances</strong></span><span>Longest current absence: <strong>{longestGap} observed draws</strong></span><span>No number is “due”.</span></div>
+          {streamCount > 0 && <div className="mini-insights"><span>Most frequent: <strong>{topNumber.number} · {topNumber.count} appearances</strong></span><span>Longest current absence: <strong>{longestGap} observed draws</strong></span><span>No number is “due”.</span></div>}
           <section className="panel"><PanelHeading icon={Hash} title="Frequencies & gaps" subtitle="Gap = observed draws without the number. Mean uses completed intervals only; current gaps are censored." /><div className="table-scroll"><table><thead><tr><th>Number</th><th>Appearances</th><th>% of draws</th><th>Current gap</th><th>Mean completed gap</th></tr></thead><tbody>{numbers.map(n => <tr key={n.number}><td><Ball number={n.number} small /></td><td>{n.count}</td><td>{streamCount ? (n.count / streamCount * 100).toFixed(1) : '—'}%</td><td>{n.currentGap} draws</td><td>{n.meanGap === null ? 'Not enough appearances' : `${format(n.meanGap)} draws`}</td></tr>)}</tbody></table></div></section>
           <RandomComparison {...{ simulation, simulationError, progress, selectedTest, tests, setTestId, iterations, setIterations, seedInput, setSeedInput, rerun }} />
         </>}
@@ -275,7 +331,7 @@ export default function App() {
           records={strikeDraws}
           analysis={strikeAnalysis}
           selections={strikeSelections}
-          loadError={strikeLoadError}
+          loadError=""
           year={year}
           onRegenerate={() => setStrikeSelectionSeed(seed => (seed + 1) >>> 0)}
         />}
@@ -283,31 +339,30 @@ export default function App() {
         {tab === 'method' && <>
           <section className="panel">
             <PanelHeading icon={Database} title="A traceable history, not a perfect one" subtitle={dataset.metadata.title} />
-            <div className="source-notice"><Info size={19} /><div><strong>{dataset.metadata.publisher}</strong><p>{dataset.metadata.verification}</p><p>Retrieved: {new Date(dataset.metadata.retrievedAt).toLocaleString('en-NZ')}. Loaded coverage: {dataset.draws[0].date} to {dataset.draws.at(-1).date}. No automatic updates.</p>{dataset.metadata.powerballCoverage && <p>{dataset.metadata.powerballCoverage}</p>}</div></div>
+            <div className="source-notice"><Info size={19} /><div><strong>{dataset.metadata.publisher}</strong><p>{dataset.metadata.verification}</p><p>Original dataset retrieved: {new Date(dataset.metadata.retrievedAt).toLocaleString('en-NZ')}. Loaded coverage: {dataset.draws[0].date} to {dataset.draws.at(-1).date}. No automatic updates.</p>{dataset.metadata.officialUpdate && <p>Official results last imported: {new Date(dataset.metadata.officialUpdate).toLocaleString('en-NZ')}. Older records retain their original source.</p>}<p>The bundled 2026 archive has no Powerballs; imported official 2026 Powerballs are displayed separately from the historical 10-ball model.</p></div></div>
             <div className="audit-grid">{[['Valid records', dataset.draws.length], ['Duplicate dates', audit.duplicates], ['Invalid records accepted', audit.invalid], ['Scheduled dates missing', audit.missingDates.length], ['Off-schedule dates', audit.unexpectedDates.length], ['Missing modeled-era Powerballs', unexpectedMissingPowerball], ['Powerballs outside modeled era (excluded)', audit.excludedPowerball]].map(([label, count]) => <div key={label}><span>{label}</span><strong>{format(count)}</strong></div>)}</div>
             {Boolean(audit.missingDates.length) && <details><summary>Review missing scheduled dates</summary><p className="date-list">{audit.missingDates.join(', ')}</p></details>}
             {Boolean(audit.unexpectedDates.length) && <details><summary>Review off-schedule dates</summary><p>{audit.unexpectedDates.join(', ')}</p></details>}
-            <details><summary>Source URLs & integrity hashes</summary><ul className="sources">{dataset.metadata.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><span>{source.records} records · HTML SHA-256: <code>{source.htmlSha256}</code></span></li>)}</ul>{dataset.metadata.recordsSha256 && <p className="hash-text">Normalized record SHA-256: <code>{dataset.metadata.recordsSha256}</code></p>}<p>Hashes make a retrieved version traceable; they do not prove authenticity. Schedule checks cover only the first through last loaded dates, not omitted years outside the window.</p></details>
+            <details><summary>Source URLs & integrity hashes</summary><ul className="sources">{dataset.metadata.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><span>{source.records} records · HTML SHA-256: <code>{source.htmlSha256}</code></span></li>)}</ul>{dataset.metadata.recordsSha256 && <p className="hash-text">Original dataset record SHA-256 (before updates): <code>{dataset.metadata.recordsSha256}</code></p>}<p>Hashes make a retrieved version traceable; they do not prove authenticity. Official updates come from <a href="https://mylotto.co.nz/lotto-results" target="_blank" rel="noreferrer">Lotto NZ</a>. Schedule checks cover only the first through last loaded dates, not omitted years outside the window.</p></details>
           </section>
           {strikeDataset && <section className="panel">
             <PanelHeading icon={Dices} title="Official Lotto Strike history" subtitle={strikeDataset.metadata.title} />
-            <div className="source-notice"><Info size={19} /><div><strong>{strikeDataset.metadata.publisher}</strong><p>{strikeDataset.metadata.verification}</p><p>Retrieved: {new Date(strikeDataset.metadata.retrievedAt).toLocaleString('en-NZ')}. Loaded coverage: {strikeDataset.draws[0].date} to {strikeDataset.draws.at(-1).date} ({strikeDataset.draws.length} draws).</p><p>Strike history is a separate dataset and is not inferred from the third-party Lotto archive.</p></div></div>
-            <details><summary>Official source & integrity hash</summary><ul className="sources">{strikeDataset.metadata.sources.map(source => <li key={source.api}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><span>{source.retrievedRecords} records retrieved · API: <code>{source.api}</code></span></li>)}</ul><p className="hash-text">Normalized Strike record SHA-256: <code>{strikeDataset.metadata.recordsSha256}</code></p><p>The official API currently exposes a limited recent-results window. Older dates are not filled from unofficial sources.</p></details>
+            <div className="source-notice"><Info size={19} /><div><strong>{strikeDataset.metadata.publisher}</strong><p>{strikeDataset.metadata.verification}</p><p>Original snapshot retrieved: {new Date(strikeDataset.metadata.retrievedAt).toLocaleString('en-NZ')}. Loaded coverage: {strikeDataset.draws[0].date} to {strikeDataset.draws.at(-1).date} ({strikeDataset.draws.length} draws).</p>{strikeDataset.metadata.officialUpdate && <p>Official results last imported: {new Date(strikeDataset.metadata.officialUpdate).toLocaleString('en-NZ')}.</p>}<p>Strike history is a separate dataset and is not inferred from the third-party Lotto archive.</p></div></div>
+            <details><summary>Official source & integrity hash</summary><ul className="sources">{strikeDataset.metadata.sources.map(source => <li key={source.api}><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a><span>{source.retrievedRecords} records retrieved · API: <code>{source.api}</code></span></li>)}</ul><p className="hash-text">Original Strike snapshot SHA-256 (before updates): <code>{strikeDataset.metadata.recordsSha256}</code></p><p>The official API currently exposes a limited recent-results window. Older dates are not filled from unofficial sources.</p></details>
           </section>}
-          {strikeLoadError && <div className="error-banner" role="alert">Could not load official Strike history: {strikeLoadError}</div>}
           <section className="panel">
             <PanelHeading icon={Upload} title="Bring your own verified records" subtitle="Import replaces the current dataset for this browser session; it does not overwrite the bundled history." />
             <p className="body-copy">CSV columns: <code>date,n1,n2,n3,n4,n5,n6,bonus,powerball</code>. Use ISO dates, six unique main integers 1–40, a distinct bonus 1–40, and Powerball 1–10 (or leave it blank). Invalid or duplicate rows reject the entire import.</p>
-            <p className="chart-footnote">CSV import and export cover Lotto, bonus and Powerball only. Official Strike history is a separate dataset and is unchanged by CSV imports.</p>
-            <div className="warning-banner"><Info size={17} /><span>Powerball imports are limited to complete 10-ball years 2008–2025. Other rule eras—including current 2026 Powerballs—require a different model. For other dates, leave Powerball blank to analyze main and bonus balls only.</span></div>
+            <p className="chart-footnote">CSV import and export cover Lotto, bonus and historical 10-ball Powerball only. Current official Powerballs and Strike are separate, unchanged by CSV imports, and included in the JSON report.</p>
+            <div className="warning-banner"><Info size={17} /><span>Powerball analysis is limited to the 10-ball years 2008–2025. Other rule eras require a different model. For other dates, leave Powerball blank to analyze main and bonus balls only.</span></div>
             <div className="button-row">
-              <button className="button primary" onClick={() => fileInput.current.click()}><Upload size={15} /> Import CSV</button>
+              <button className="button primary" disabled={updating} onClick={() => fileInput.current.click()}><Upload size={15} /> Import CSV</button>
               <a className="button secondary" href={`${import.meta.env.BASE_URL}import-template.csv`} download><ArrowDownToLine size={15} /> CSV template</a>
               <button className="button secondary" onClick={() => download('nz-lotto-draws.csv', toCSV(dataset.draws), 'text/csv')}>Export loaded draws</button>
-              <button className="text-button" onClick={() => location.reload()}>Restore bundled history</button>
+              <button className="text-button" disabled={updating} onClick={restoreBundledHistory}>Restore bundled history</button>
             </div>
             <input hidden ref={fileInput} aria-label="Upload draw CSV" type="file" accept=".csv,text/csv" onChange={importCSV} />
-            <p className="chart-footnote">No data leaves your browser during import or analysis. Save an export before reloading. Main and bonus streams require a record for every included draw; missing Powerballs are analyzed as a separate shorter sequence.</p>
+            <p className="chart-footnote">CSV import and analysis run locally; the official update button contacts Lotto NZ through the app server. CSV imports are not saved on reload. Main and bonus streams require a record for every included draw; missing historical Powerballs are analyzed as a separate shorter sequence.</p>
           </section>
           <section className="panel methodology"><PanelHeading icon={FlaskConical} title="The experiment, in plain English" subtitle={`Fixed software test suite ${TEST_VERSION} · historical exploration, not a formally preregistered study`} /><div className="method-steps"><MethodStep n="01" title="Start with a fair-draw model">Each independent draw selects six distinct numbers from 1–40 without replacement, then a bonus from the remaining 34. Powerball is independently uniform on 1–10. All simulations match the filtered number of records and the Powerball missingness mask.</MethodStep><MethodStep n="02" title="Run the same tests on every history">The fixed suite has six main-number tests, two bonus tests, and two Powerball tests when available. It covers frequency spread, the longest observed absence, the most frequent pair, odd / even composition, average total and consecutive draws. Stream and year changes are exploratory, not additional pre-registered evidence.</MethodStep><MethodStep n="03" title="Count how often randomness looks as extreme">For each statistic, p = (1 + simulated statistics ≥ observed) / (simulations + 1). Statistics are discrepancy measures, so larger always means more unusual. Ties are included. Monte Carlo results have sampling uncertainty; 5,000 simulations give minimum raw p ≈ 0.0002. At p = 0.05 the approximate Monte Carlo standard error is 0.0031.</MethodStep><MethodStep n="04" title="Account for looking in multiple places">Holm correction controls the family-wise error rate across all available tests in all ball streams within this one window. We flag adjusted p &lt; 0.05. It does not account for trying many time windows, new tests, or repeatedly choosing seeds. The maximum-pair and maximum-gap tests already search all pairs or balls inside each simulated history.</MethodStep><MethodStep n="05" title="Don’t mistake a result for a prediction">A low p-value means a statistic is unusual under this model, not that a game is unfair, a source is correct, or a future number can be predicted. Check source errors first. A high p-value does not prove randomness. If a prediction rule is later developed, freeze the rule, training cutoff and number of lines before testing on genuinely later unseen draws; compare random selections with exactly the same number of lines. This dashboard does not claim or backtest a prediction strategy.</MethodStep></div><details><summary>View the fixed test definitions</summary><ul className="test-definitions">{TESTS.map(test => <li key={test.id}><strong>{test.label}</strong><span>{test.detail}</span></li>)}</ul></details><p className="body-copy">Background reading: <a href="https://arxiv.org/abs/0806.4595" target="_blank" rel="noreferrer">the statistical lottery analysis paper you referenced</a>. Our particular suite and implementation are documented here; we do not claim that paper validates this dataset or software.</p></section>
         </>}
@@ -315,6 +370,20 @@ export default function App() {
       </main>
     </div>
   </div>;
+}
+
+function CurrentPowerballPanel({ records }) {
+  const counts = new Map();
+  for (const record of records) counts.set(record.number, (counts.get(record.number) ?? 0) + 1);
+  return <section className="panel">
+    <PanelHeading icon={Dices} title="Current official Powerball results" subtitle="Separate from the 2008–2025 10-ball model" />
+    <p className="body-copy">Official 2026 Powerballs are displayed separately: the current selection range is 1–14, and the changeover date has not been verified. These records are not included in the historical Powerball simulations or illustrations.</p>
+    {!records.length ? <p className="body-copy" role="status">No current official Powerball results in this period. Use Import latest results to retrieve available records.</p> : <>
+      <p className="chart-footnote">{format(records.length)} results · {dateFormat(records[0].date)} – {dateFormat(records.at(-1).date)}. Counts are descriptive only, with no assumed odds or simulation.</p>
+      <div className="table-scroll"><table><thead><tr><th>Number</th><th>Appearances</th></tr></thead><tbody>{[...counts].sort((a, b) => a[0] - b[0]).map(([number, count]) => <tr key={number}><td><Ball number={number} small /></td><td>{count}</td></tr>)}</tbody></table></div>
+      <details><summary>View current Powerball draw history</summary><div className="table-scroll"><table><thead><tr><th>Draw</th><th>Date</th><th>Powerball</th></tr></thead><tbody>{[...records].reverse().map(record => <tr key={record.drawNumber}><td>{record.drawNumber}</td><td>{dateFormat(record.date)}</td><td><Ball number={record.number} small /></td></tr>)}</tbody></table></div></details>
+    </>}
+  </section>;
 }
 
 function StrikeDashboard({ dataset, records, analysis, selections, loadError, year, onRegenerate }) {
@@ -334,7 +403,7 @@ function StrikeDashboard({ dataset, records, analysis, selections, loadError, ye
   const renderLines = lines => <ol className="selection-lines strike-lines">{lines.map((line, index) => <li key={line.join(',')}><span className="line-label">Line {String(index + 1).padStart(2, '0')}</span><div className="strike-sequence">{line.map((number, position) => <React.Fragment key={position}><span className="strike-pick"><span className="strike-position">{position + 1}</span><Ball number={number} /></span>{position < line.length - 1 && <span className="strike-arrow" aria-hidden="true">→</span>}</React.Fragment>)}</div></li>)}</ol>;
 
   return <>
-    <section className="source-notice strike-source-notice"><Info size={19} /><div><strong>Official Lotto NZ Strike results</strong><p>Selected window: {dateFormat(records[0].date)} – {dateFormat(latest.date)} · {format(records.length)} draws. Bundled official coverage: {dateFormat(dataset.draws[0].date)} – {dateFormat(dataset.draws.at(-1).date)}.</p><p>{dataset.metadata.verification} Older history is not available from this official API snapshot; no results are inferred.</p></div></section>
+    <section className="source-notice strike-source-notice"><Info size={19} /><div><strong>Official Lotto NZ Strike results</strong><p>Selected window: {dateFormat(records[0].date)} – {dateFormat(latest.date)} · {format(records.length)} draws. Loaded official coverage: {dateFormat(dataset.draws[0].date)} – {dateFormat(dataset.draws.at(-1).date)}.</p><p>{dataset.metadata.verification} Older history is not available from this official API snapshot; no results are inferred.</p></div></section>
     <section className="panel">
       <PanelHeading icon={Dices} title="Latest Strike result in this window" subtitle={`Draw ${latest.drawNumber} · ${dateFormat(latest.date)} · numbers shown in draw order`} />
       <div className="strike-latest-sequence" aria-label={`Strike winning numbers in order: ${latest.numbers.join(', ')}`}>{latest.numbers.map((number, index) => <React.Fragment key={index}><span className="strike-pick"><span className="strike-position">{index + 1}</span><Ball number={number} /></span>{index < latest.numbers.length - 1 && <span className="strike-arrow" aria-hidden="true">→</span>}</React.Fragment>)}</div>
@@ -383,9 +452,9 @@ function SelectionPanel({ selections, stream, onRegenerate }) {
     ? 'Every six-number line has the same 1 in 3,838,380 chance of matching all six main numbers.'
     : stream === 'bonus'
       ? 'Before the main draw, each ball has a 1 in 40 marginal chance of being the bonus. After the six main balls are drawn, the bonus is chosen from the remaining 34. These are standalone illustrations, not bonus choices attached to the main lines.'
-      : 'In the modeled historical 10-ball era, each Powerball has a 1 in 10 chance. These are not selections for current 2026 Powerball rules.';
+      : 'In the modeled historical 10-ball era, each Powerball has a 1 in 10 chance. Current official Powerball results are shown separately.';
   return <section className="panel selection-panel">
-    <PanelHeading icon={Dices} title="Possible numbers · experimental" subtitle={`10 historical-frequency illustrations · ${info.label.toLowerCase()}${stream === 'powerball' ? ' · historical 10-ball model only' : ''}`} action={<button className="button secondary" disabled={Boolean(selections.unavailable)} onClick={onRegenerate}><RefreshCw size={14} /> New illustrations</button>} />
+    <PanelHeading icon={Dices} title="Possible numbers · experimental" subtitle={`10 historical-frequency illustrations · ${info.label.toLowerCase()}${stream === 'powerball' ? ' · 10-ball model only' : ''}`} action={<button className="button secondary" disabled={Boolean(selections.unavailable)} onClick={onRegenerate}><RefreshCw size={14} /> New illustrations</button>} />
     <div className="warning-banner"><Info size={17} /><span>Not predictions. Historical frequency does not improve a fair draw’s odds. {odds}</span></div>
     {selections.unavailable ? <p className="body-copy" role="status">{selections.unavailable}</p> : <>
     <p className="body-copy">Uses {info.label.toLowerCase()} history only: <strong>{dateFormat(selections.window.from)} – {dateFormat(selections.window.to)}</strong> ({format(selections.window.records)} draws). Each pick is weighted by its own ball-stream appearances + 1{singleBall ? '. One ball is sampled independently for each illustration, so repeats are allowed' : ', without replacement within a line'}. Higher historical counts are favored by this illustration, not by the next draw. Ball-stream frequencies are never pooled.</p>
