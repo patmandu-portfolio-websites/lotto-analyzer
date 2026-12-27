@@ -5,6 +5,7 @@ import { parseCSV, toCSV, validateDraws } from './data.js';
 import { generateSelections } from './selections.js';
 import { analyzeStrike, generateStrikeSelections, STRIKE_ODDS, validateStrikeHistory } from './strike.js';
 import { fetchOfficialUpdates, latestLoadedLottoDraw, mergeOfficialResults, OFFICIAL_RESULTS_STORAGE_KEY, parseOfficialResult } from './official-results.js';
+import { analyzeKeno, fetchKenoUpdates, KENO_STORAGE_KEY, missingKenoDraws, validateKenoHistory } from './keno.js';
 
 const STREAMS = { main: { label: 'Main numbers', pool: 40, picks: 6 }, bonus: { label: 'Bonus ball', pool: 40, picks: 1 }, powerball: { label: 'Powerball', pool: 10, picks: 1 } };
 const TABS = [
@@ -12,6 +13,7 @@ const TABS = [
   { id: 'numbers', label: 'Numbers & gaps', icon: Hash },
   { id: 'patterns', label: 'Pairs & patterns', icon: Layers },
   { id: 'strike', label: 'Lotto Strike', icon: Dices },
+  { id: 'keno', label: 'Daily Keno', icon: Dices },
   { id: 'method', label: 'Data & methodology', icon: ShieldCheck },
 ];
 const format = value => new Intl.NumberFormat('en-NZ', { maximumFractionDigits: 2 }).format(value);
@@ -285,19 +287,19 @@ export default function App() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="mobile-toggle icon-button" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21} /></button><span>Workspace</span><span className="slash">/</span><strong>{TABS.find(item => item.id === tab).label}</strong></div><div className="topbar-right"><span className="research-badge"><span /> RESEARCH MODE</span><button className="icon-button help-button" aria-label="Read methodology" onClick={() => setTab('method')}><CircleHelp size={19} /></button><span className="avatar">LL</span></div></header>
       <main>
-        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div><div className="heading-actions"><button className="button primary" disabled={updating || !strikeDataset} onClick={updateOfficialResults}><RefreshCw size={16} /> {updating ? 'Importing results…' : 'Import latest results'}</button><button className="button secondary export-button" disabled={!simulation || updating} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></div></section>
+        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : tab === 'keno' ? 'Daily Keno, in context.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : tab === 'keno' ? 'Explore official Keno draws and generate example numbers, independently of Lotto.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div>{tab !== 'keno' && <div className="heading-actions"><button className="button primary" disabled={updating || !strikeDataset} onClick={updateOfficialResults}><RefreshCw size={16} /> {updating ? 'Importing results…' : 'Import latest results'}</button><button className="button secondary export-button" disabled={!simulation || updating} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></div>}</section>
 
-        <section className="filter-bar" aria-label="Analysis filters">{tab !== 'strike' && <div className="segmented" aria-label="Ball type">{Object.entries(STREAMS).map(([key, info]) => <button key={key} aria-pressed={stream === key} className={stream === key ? 'selected' : ''} onClick={() => changeStream(key)}>{info.label}</button>)}</div>}<div className="range-control"><span>DRAW HISTORY</span><label className="select-wrap"><select aria-label="Draw history period" value={year} onChange={event => setYear(event.target.value)}><option value="all">All loaded years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><ChevronDown size={14} /></label></div></section>
-        <div className="dataset-caption"><Database size={13} />{tab === 'strike' ? <><span>{strikeDraws.length ? `${dateFormat(strikeDraws[0].date)} – ${dateFormat(strikeDraws.at(-1).date)}` : 'No official Strike results in this period'}</span><span className="caption-dot">·</span><span>{format(strikeDraws.length)} Strike results</span></> : <><span>{dateFormat(draws[0].date)} – {dateFormat(latest.date)}</span><span className="caption-dot">·</span><span>{format(draws.length)} draws in view</span></>}<button onClick={() => setTab('method')}>Source & validation <ArrowRight size={12} /></button></div>
+        {tab !== 'keno' && <><section className="filter-bar" aria-label="Analysis filters">{tab !== 'strike' && <div className="segmented" aria-label="Ball type">{Object.entries(STREAMS).map(([key, info]) => <button key={key} aria-pressed={stream === key} className={stream === key ? 'selected' : ''} onClick={() => changeStream(key)}>{info.label}</button>)}</div>}<div className="range-control"><span>DRAW HISTORY</span><label className="select-wrap"><select aria-label="Draw history period" value={year} onChange={event => setYear(event.target.value)}><option value="all">All loaded years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><ChevronDown size={14} /></label></div></section>
+        <div className="dataset-caption"><Database size={13} />{tab === 'strike' ? <><span>{strikeDraws.length ? `${dateFormat(strikeDraws[0].date)} – ${dateFormat(strikeDraws.at(-1).date)}` : 'No official Strike results in this period'}</span><span className="caption-dot">·</span><span>{format(strikeDraws.length)} Strike results</span></> : <><span>{dateFormat(draws[0].date)} – {dateFormat(latest.date)}</span><span className="caption-dot">·</span><span>{format(draws.length)} draws in view</span></>}<button onClick={() => setTab('method')}>Source & validation <ArrowRight size={12} /></button></div></>}
         {actionError && <div className="error-banner" role="alert"><span>{actionError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setActionError('')}><X size={17} /></button></div>}
         {(updating || updateMessage) && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>{updating ? 'Retrieving and validating official Lotto NZ results. This may take a minute for the first update.' : updateMessage}</p></div>}
-        {tab !== 'strike' && auditWarnings > 0 && <div className="warning-banner" role="status"><Info size={17} /><span>Data review needed: {audit.missingDates.length} scheduled dates missing, {audit.unexpectedDates.length} off-schedule dates, {unexpectedMissingPowerball} missing modeled-era Powerballs. Gaps count observed records, not missing draws.</span><button onClick={() => setTab('method')}>Review</button></div>}
-        {tab !== 'strike' && excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Historical Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. The 10-ball model covers 2008–2025; imported 2026 Powerballs are shown separately and are not included in its tests.</p></div>}
-        {tab !== 'strike' && streamCount === 0 && <div className="warning-banner">No historical 10-ball Powerball records in this window. Imported 2026 results are shown separately when Powerball is selected.</div>}
+        {tab !== 'strike' && tab !== 'keno' && auditWarnings > 0 && <div className="warning-banner" role="status"><Info size={17} /><span>Data review needed: {audit.missingDates.length} scheduled dates missing, {audit.unexpectedDates.length} off-schedule dates, {unexpectedMissingPowerball} missing modeled-era Powerballs. Gaps count observed records, not missing draws.</span><button onClick={() => setTab('method')}>Review</button></div>}
+        {tab !== 'strike' && tab !== 'keno' && excludedInWindow > 0 && <div className="source-notice coverage-notice" role="status"><Info size={17} /><p>Historical Powerball coverage: {analysis.powerballCount} of {draws.length} records in this window. {excludedInWindow} blank or excluded. The 10-ball model covers 2008–2025; imported 2026 Powerballs are shown separately and are not included in its tests.</p></div>}
+        {tab !== 'strike' && tab !== 'keno' && streamCount === 0 && <div className="warning-banner">No historical 10-ball Powerball records in this window. Imported 2026 results are shown separately when Powerball is selected.</div>}
 
         {tab === 'overview' && <LatestLottoDraw result={latestLoaded} />}
 
-        {tab !== 'method' && tab !== 'strike' && <section className="stat-grid" aria-label="Key statistics">
+        {tab !== 'method' && tab !== 'strike' && tab !== 'keno' && <section className="stat-grid" aria-label="Key statistics">
           <StatCard icon={Database} label="DRAWS ANALYZED" value={format(streamCount)} detail={`${streamInfo.label} · ${streamInfo.picks} of ${streamInfo.pool}`} />
           <StatCard icon={Dices} label="SIMULATED HISTORIES" value={simulation ? format(simulation.iterations) : `${Math.round(progress * 100)}%`} detail={simulation ? 'Same draw count. Fair-draw model.' : 'Running in a background worker…'} />
           <StatCard icon={GitCompareArrows} label="RANDOMNESS CHECK" value={!simulation ? 'Testing…' : unusual.length ? `${unusual.length} flagged` : 'Within expectations'} detail={!simulation ? 'Comparing the full test family' : 'All streams · Holm-adjusted α = 0.05'} compact status={Boolean(simulation && !unusual.length)} />
@@ -338,6 +340,7 @@ export default function App() {
           year={year}
           onRegenerate={() => setStrikeSelectionSeed(seed => (seed + 1) >>> 0)}
         />}
+        {tab === 'keno' && <KenoDashboard />}
 
         {tab === 'method' && <>
           <section className="panel">
@@ -400,6 +403,95 @@ function CurrentPowerballPanel({ records }) {
       <details><summary>View current Powerball draw history</summary><div className="table-scroll"><table><thead><tr><th>Draw</th><th>Date</th><th>Powerball</th></tr></thead><tbody>{[...records].reverse().map(record => <tr key={record.drawNumber}><td>{record.drawNumber}</td><td>{dateFormat(record.date)}</td><td><Ball number={record.number} small /></td></tr>)}</tbody></table></div></details>
     </>}
   </section>;
+}
+
+function KenoDashboard() {
+  const [history, setHistory] = useState([]);
+  const [retrievedAt, setRetrievedAt] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [seed, setSeed] = useState(20261118);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(KENO_STORAGE_KEY);
+      if (saved) {
+        const data = JSON.parse(saved);
+        const draws = validateKenoHistory(data.draws);
+        if (typeof data.retrievedAt !== 'string' || !Number.isFinite(Date.parse(data.retrievedAt))) throw new Error('Invalid retrieval time.');
+        setHistory(draws);
+        setRetrievedAt(data.retrievedAt);
+      }
+    } catch (error) {
+      setError(`Saved Keno history could not be restored: ${error.message}. Clear Keno history or import a fresh recent window.`);
+    }
+  }, []);
+
+  const analysis = useMemo(() => analyzeKeno(history), [history]);
+  const selections = useMemo(() => generateSelections(analysis.map(item => item.count), seed, 'keno'), [analysis, seed]);
+  const missing = missingKenoDraws(history);
+  const latest = history.at(-1);
+  const lines = items => <ol className="selection-lines">{items.map((line, index) => <li key={line.join(',')}><span className="line-label">Line {String(index + 1).padStart(2, '0')}</span><div className="keno-balls">{line.map(number => <Ball key={number} number={number} />)}</div></li>)}</ol>;
+
+  async function update() {
+    setLoading(true);
+    setError('');
+    try {
+      const draws = await fetchKenoUpdates(history);
+      const timestamp = new Date().toISOString();
+      localStorage.setItem(KENO_STORAGE_KEY, JSON.stringify({ retrievedAt: timestamp, draws }));
+      setHistory(draws);
+      setRetrievedAt(timestamp);
+    } catch (error) {
+      setError(`Keno update failed: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function clearHistory() {
+    try {
+      localStorage.removeItem(KENO_STORAGE_KEY);
+      setHistory([]);
+      setRetrievedAt(null);
+      setError('');
+    } catch (error) { setError(`Could not clear Keno history: ${error.message}`); }
+  }
+
+  return <>
+    <section className="panel">
+      <PanelHeading icon={Database} title="Official Daily Keno results" subtitle="Separate from Lotto and Strike · multiple draws can occur on the same day" action={<button className="button primary" disabled={loading} onClick={update}><RefreshCw size={15} />{loading ? 'Importing Keno…' : 'Import Keno results'}</button>} />
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {loading && <p className="body-copy" role="status">Retrieving and validating official Keno draws…</p>}
+      {!latest ? <p className="body-copy">Import the latest available official results to see numbers and analysis. You can generate random example lines below without importing.</p> : <>
+        <p className="body-copy">{format(history.length)} loaded draws · {dateFormat(history[0].date)} {history[0].time} – {dateFormat(latest.date)} {latest.time} (NZ time) · last imported {new Date(retrievedAt).toLocaleString('en-NZ')}.</p>
+        {missing > 0 && <div className="warning-banner" role="status"><Info size={17} />{format(missing)} draw numbers are missing within this history. Gaps below count loaded records only, not elapsed draws.</div>}
+        <h3>Latest loaded draw {latest.drawNumber} · {dateFormat(latest.date)} {latest.time}</h3>
+        <div className="keno-balls keno-latest" aria-label={`Keno winning numbers: ${latest.numbers.join(', ')}`}>{latest.numbers.map(number => <Ball key={number} number={number} />)}</div>
+        <p className="chart-footnote">Not a live feed. Import again for newer results. The first import retrieves up to 40 recent draws; if more than 39 draws have passed since an update, intervening draws may be missing.</p>
+        <div className="button-row"><button className="button secondary" onClick={() => download('daily-keno-history.json', JSON.stringify({ source: 'https://pathway.mylotto.co.nz/api/results/v1/results/keno', retrievedAt, draws: history, analysis, selections }, null, 2), 'application/json')}><ArrowDownToLine size={15} /> Export Keno report</button><button className="text-button" disabled={loading} onClick={clearHistory}>Clear Keno history</button></div>
+      </>}
+      {!latest && error && <button className="text-button" disabled={loading} onClick={clearHistory}>Clear Keno history</button>}
+    </section>
+    <section className="panel selection-panel">
+      <PanelHeading icon={Dices} title="Keno number generator · experimental" subtitle="10 example lines · 10 distinct numbers from 1–80" action={<button className="button secondary" onClick={() => setSeed(value => (value + 1) >>> 0)}><RefreshCw size={14} /> New illustrations</button>} />
+      <div className="warning-banner"><Info size={17} /><span>Not predictions or recommendations. Previous results do not improve the odds of a future fair draw.</span></div>
+      <p className="body-copy">{history.length ? 'These lines weight each number by its appearances in the loaded Keno draws + 1, without replacement.' : 'No Keno history is loaded, so all numbers have equal weight.'} This is not a tested strategy. Seed: {seed}.</p>
+      {lines(selections.frequencyLines)}
+      <details className="random-reference"><summary>Show 10 uniform-random reference lines</summary>{lines(selections.randomLines)}<p className="chart-footnote">For context only, not a performance comparison.</p></details>
+    </section>
+    {latest && <>
+      <section className="panel">
+        <PanelHeading icon={BarChart3} title="Keno frequencies & gaps" subtitle={`All ${format(history.length)} loaded draws · expected appearances per number in a fair draw: ${format(history.length / 4)}`} />
+        <p className="body-copy">Descriptive counts only; these are not part of the Lotto simulation tests. Current gaps count consecutive loaded draws since the last appearance, and may undercount missing draws.</p>
+        <div className="table-scroll"><table><thead><tr><th>Number</th><th>Appearances</th><th>% of loaded draws</th><th>Current gap</th></tr></thead><tbody>{analysis.map(item => <tr key={item.number}><td><Ball number={item.number} small /></td><td>{item.count}</td><td>{(item.count / history.length * 100).toFixed(1)}%</td><td>{item.currentGap} loaded draws</td></tr>)}</tbody></table></div>
+      </section>
+      <section className="panel">
+        <PanelHeading icon={Hash} title="Loaded Keno draws" subtitle="Newest first · times are local to New Zealand" />
+        <div className="table-scroll"><table><thead><tr><th>Draw</th><th>Date and time</th><th>Winning numbers</th></tr></thead><tbody>{[...history].reverse().map(draw => <tr key={draw.drawNumber}><td>{draw.drawNumber}</td><td>{dateFormat(draw.date)} {draw.time}</td><td><div className="keno-balls">{draw.numbers.map(number => <Ball key={number} number={number} small />)}</div></td></tr>)}</tbody></table></div>
+      </section>
+    </>}
+  </>;
 }
 
 function StrikeDashboard({ dataset, records, analysis, selections, loadError, year, onRegenerate }) {

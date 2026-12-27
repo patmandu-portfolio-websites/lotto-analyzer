@@ -26,6 +26,27 @@ site alone cannot run the update proxy; browser access to the official API is
 restricted. The server serves the built app and proxies only Lotto NZ result
 requests; result data is saved in each user's browser, not on the Render server.
 
+## Daily Keno
+
+The **Daily Keno** tab imports results separately from Lotto and Strike using the
+[official Lotto NZ Keno results API](https://pathway.mylotto.co.nz/api/results/v1/results/keno).
+The first import retrieves up to 40 recent draws; later imports retrieve the
+latest draw and up to 39 earlier draws. Draw number and NZ draw time distinguish
+multiple results on the same date. The app validates dates, times, draw numbers,
+and 20 distinct numbers from 1–80, and rejects conflicting saved results. If a
+long interval between imports leaves missing draw numbers, the dashboard warns
+about the missing records. The API may not expose all past draws; no records are
+invented. Imported Keno history is saved separately in browser local storage,
+and can be exported or cleared on the Keno tab. The Lotto restore button does not
+clear Keno history. Imports are manual, not a live feed.
+
+Keno analysis reports descriptive frequencies and gaps in **loaded** draws only;
+it is not part of the Lotto simulation or year filter. The generator provides
+ten example lines of ten distinct numbers from 1–80, with weights equal to
+Keno appearances plus one; without imported history it uses equal weights.
+It also provides ten uniform-random reference lines. Neither is a prediction or
+an evaluated strategy, and past frequencies do not improve fair-draw odds.
+
 ## Historical records and provenance
 
 The bundled history contains **718 draws, 1 January 2020–14 November 2026**:

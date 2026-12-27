@@ -6,6 +6,7 @@ const STREAMS = {
   main: { pool: 40, picks: 6, uniqueLines: true, seedOffset: 0 },
   bonus: { pool: 40, picks: 1, uniqueLines: false, seedOffset: 0x85EBCA6B },
   powerball: { pool: 10, picks: 1, uniqueLines: false, seedOffset: 0xC2B2AE35 },
+  keno: { pool: 80, picks: 10, uniqueLines: true, seedOffset: 0x27D4EB2F },
 };
 
 function sampleLines(weights, random, { picks, uniqueLines }) {
@@ -31,12 +32,12 @@ function sampleLines(weights, random, { picks, uniqueLines }) {
 export function generateSelections(counts, seed, stream = 'main') {
   if (!Object.hasOwn(STREAMS, stream)) throw new Error('Unknown selection ball stream.');
   const settings = STREAMS[stream];
-  if (!Array.isArray(counts) || counts.length !== settings.pool || !counts.every(n => Number.isSafeInteger(n) && n >= 0) || counts.reduce((a, b) => a + b, 0) === 0) throw new Error(`Selections require ${settings.pool} non-negative ${stream}-number counts and at least one appearance.`);
+  if (!Array.isArray(counts) || counts.length !== settings.pool || !counts.every(n => Number.isSafeInteger(n) && n >= 0) || (stream !== 'keno' && counts.reduce((a, b) => a + b, 0) === 0)) throw new Error(`Selections require ${settings.pool} non-negative ${stream}-number counts${stream === 'keno' ? '' : ' and at least one appearance'}.`);
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new Error('Selection seed must be an unsigned 32-bit integer.');
   const weights = counts.map(count => count + 1);
   const streamSeed = (seed ^ settings.seedOffset) >>> 0;
   return {
-    rule: stream === 'main' ? SELECTION_RULE : `Frequency illustration v1 (${stream}): one ball sampled per illustration, weight = ${stream}-ball count in the selected window + 1. Sampling is independent across illustrations; repeats are allowed.`,
+    rule: stream === 'main' ? SELECTION_RULE : stream === 'keno' ? 'Keno frequency illustration v1: sample 10 distinct numbers from 1–80 without replacement, weighted by historical count + 1. Duplicate lines are rejected.' : `Frequency illustration v1 (${stream}): one ball sampled per illustration, weight = ${stream}-ball count in the selected window + 1. Sampling is independent across illustrations; repeats are allowed.`,
     stream, seed, lineCount: SELECTION_LINE_COUNT,
     weights,
     frequencyLines: sampleLines(weights, seededRandom(streamSeed), settings),
