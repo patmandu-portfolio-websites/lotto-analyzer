@@ -47,6 +47,26 @@ Keno appearances plus one; without imported history it uses equal weights.
 It also provides ten uniform-random reference lines. Neither is a prediction or
 an evaluated strategy, and past frequencies do not improve fair-draw odds.
 
+## Bullseye
+
+The **Bullseye** tab independently imports official results from the
+[Lotto NZ Bullseye results API](https://pathway.mylotto.co.nz/api/results/v1/results/bullseye).
+The first import retrieves up to 40 recent draws; later imports retrieve the
+latest draw and up to 39 earlier draws. The dashboard warns if draw numbers are
+missing between saved records. It validates dates, times, draw numbers and the
+six-digit winning number, including leading zeroes, and rejects conflicting
+results. Imports are manual and saved separately in browser local storage.
+Export or clear Bullseye history on its tab; restoring Lotto or clearing Keno
+does not clear Bullseye history.
+
+Digit frequencies and current gaps are descriptive, position-specific and
+calculated only from loaded Bullseye draws. They are separate from the Lotto
+simulation and year filter. The generator produces ten six-digit examples using
+each position's observed digit counts plus one as weights; with no history, all
+digits have equal weights. Digits may repeat and leading zeroes are preserved.
+Ten uniform-random reference lines are also available. Neither set is a
+prediction, an evaluated strategy, or evidence of improved odds.
+
 ## Historical records and provenance
 
 The bundled history contains **718 draws, 1 January 2020–14 November 2026**:

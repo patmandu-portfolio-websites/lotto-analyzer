@@ -2,8 +2,8 @@ const OFFICIAL_API = 'https://pathway.mylotto.co.nz/api/results/v1/results';
 
 export async function resultsProxy(request, response, next) {
   const url = new URL(request.url, 'http://localhost');
-  if (!url.pathname.startsWith('/api/lotto-results') && !url.pathname.startsWith('/api/keno-results')) return next();
-  const match = url.pathname.match(/^\/api\/(lotto|keno)-results(?:\/([1-9]\d{0,6}))?$/);
+  if (!url.pathname.startsWith('/api/lotto-results') && !url.pathname.startsWith('/api/keno-results') && !url.pathname.startsWith('/api/bullseye-results')) return next();
+  const match = url.pathname.match(/^\/api\/(lotto|keno|bullseye)-results(?:\/([1-9]\d{0,6}))?$/);
   if (!match || url.search || request.method !== 'GET') {
     response.writeHead(400, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ error: 'Invalid results request.' }));
