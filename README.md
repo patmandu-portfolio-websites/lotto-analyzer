@@ -47,6 +47,28 @@ Keno appearances plus one; without imported history it uses equal weights.
 It also provides ten uniform-random reference lines. Neither is a prediction or
 an evaluated strategy, and past frequencies do not improve fair-draw odds.
 
+## Check generated lines against a draw
+
+The comparison panel below each generator checks its current frequency
+illustrations against a selected loaded draw. It also lets you save sets in this
+browser, then import results and choose a draw later. Saved sets are not
+automatically assigned to a draw, and the device's saved time is not proof that
+the set predates it. Saved sets remain separate from imported histories and can
+be removed in the comparison panel. They do not sync across browsers.
+
+Lotto shows main matches and a separate bonus match; its standalone bonus and
+Powerball illustrations are checked separately, not as combined tickets.
+Powerball results are marked unavailable when missing; current official results
+may include 11–14, while the historical generator only uses 1–10. Strike shows
+the number of consecutive matches from the start as well as positional matches;
+Keno counts matching numbers; Bullseye reports positional digit matches and
+numeric distance with wraparound between 000000 and 999999. These comparisons
+do not calculate prizes. Check tickets and results with Lotto NZ.
+
+Generated sets may use the same history as the selected draw. Such comparisons
+are exploratory, not predictions, evidence of improved odds, or a valid
+prospective evaluation. Source and coverage limitations still apply.
+
 ## Bullseye
 
 The **Bullseye** tab independently imports official results from the

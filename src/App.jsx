@@ -7,6 +7,8 @@ import { analyzeStrike, generateStrikeSelections, STRIKE_ODDS, validateStrikeHis
 import { fetchOfficialUpdates, latestLoadedLottoDraw, mergeOfficialResults, OFFICIAL_RESULTS_STORAGE_KEY, parseOfficialResult } from './official-results.js';
 import { analyzeKeno, fetchKenoUpdates, KENO_STORAGE_KEY, missingKenoDraws, validateKenoHistory } from './keno.js';
 import { analyzeBullseye, BULLSEYE_STORAGE_KEY, fetchBullseyeUpdates, generateBullseyeSelections, missingBullseyeDraws, validateBullseyeHistory } from './bullseye.js';
+import DrawComparison from './DrawComparison.jsx';
+import { attachOfficialPowerballs } from './draw-comparison.js';
 
 const STREAMS = { main: { label: 'Main numbers', pool: 40, picks: 6 }, bonus: { label: 'Bonus ball', pool: 40, picks: 1 }, powerball: { label: 'Powerball', pool: 10, picks: 1 } };
 const TABS = [
@@ -128,6 +130,7 @@ export default function App() {
   const draws = useMemo(() => dataset ? dataset.draws.filter(draw => year === 'all' || draw.date.startsWith(year)) : [], [dataset, year]);
   const analysis = useMemo(() => draws.length ? analyze(draws) : null, [draws]);
   const latestLoaded = useMemo(() => dataset ? latestLoadedLottoDraw(dataset.draws, officialResults) : null, [dataset, officialResults]);
+  const comparisonLottoDraws = useMemo(() => dataset ? attachOfficialPowerballs(dataset.draws, officialResults) : [], [dataset, officialResults]);
   const currentPowerballs = useMemo(() => officialResults.map(result => parseOfficialResult(result).currentPowerball)
     .filter(record => record && (year === 'all' || record.date.startsWith(year)))
     .sort((a, b) => a.date.localeCompare(b.date)), [officialResults, year]);
@@ -313,6 +316,7 @@ export default function App() {
           <section className="experiment-card"><div className="experiment-copy"><span className="pill"><Sparkles size={13} /> THE IMPORTANT QUESTION</span><h2>Is it a pattern.<br />Or just probability?</h2><p>A number can appear often by chance. We compare this history with thousands of equally long, randomly generated histories to see what really stands out.</p><a href="#random-comparison">Put the patterns to the test <ArrowRight size={15} /></a></div><div className="experiment-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><span className="art-dot dot-one" /><span className="art-dot dot-two" /><div className="art-ball ball-one">07</div><div className="art-ball ball-two">23</div><div className="art-ball ball-three">36</div><span className="art-label"><Dices size={14} /> A fair comparison.</span></div></section>
           <RandomComparison {...{ simulation, simulationError, progress, selectedTest, tests, setTestId, iterations, setIterations, seedInput, setSeedInput, rerun }} />
           <SelectionPanel selections={selections} stream={stream} onRegenerate={() => setSelectionSeed(seed => (seed + 1) >>> 0)} />
+          <DrawComparison key={stream} game={stream} selections={selections} draws={comparisonLottoDraws} trainingThrough={selections?.window?.to} />
           {stream === 'powerball' && <CurrentPowerballPanel records={currentPowerballs} />}
           <section className="panel frequency-panel"><PanelHeading icon={BarChart3} title="Every number has a story" subtitle={`${streamInfo.label} · observed frequency against the fair-draw model`} action={<button className="text-button" onClick={() => setTab('numbers')}>Explore numbers <ArrowRight size={14} /></button>} /><ChartLegend /><FrequencyChart numbers={numbers} envelope={simulation?.envelopes[stream]} expected={streamCount * streamInfo.picks / streamInfo.pool} /><p className="chart-footnote">The grey intervals are pointwise 95% simulation bands, not simultaneous limits. Some bars can fall outside by chance; use the global tests above.</p></section>
           <section className="panel insight-panel"><div className="insight-icon"><Info size={21} /></div><div><h3>“Due” isn’t a probability.</h3><p>Even after a long absence, each main number still has a 6 in 40 chance of appearing in the next fair draw.</p><button className="text-button" onClick={() => setTab('method')}>Understand the model <ArrowRight size={13} /></button></div></section>
@@ -320,6 +324,7 @@ export default function App() {
 
         {tab === 'numbers' && <>
           <SelectionPanel selections={selections} stream={stream} onRegenerate={() => setSelectionSeed(seed => (seed + 1) >>> 0)} />
+          <DrawComparison key={stream} game={stream} selections={selections} draws={comparisonLottoDraws} trainingThrough={selections?.window?.to} />
           {stream === 'powerball' && <CurrentPowerballPanel records={currentPowerballs} />}
           <section className="panel"><PanelHeading icon={BarChart3} title="Number frequencies" subtitle={`${streamInfo.label} · expected appearances per number: ${format(streamCount * streamInfo.picks / streamInfo.pool)}`} /><ChartLegend /><FrequencyChart numbers={numbers} envelope={simulation?.envelopes[stream]} expected={streamCount * streamInfo.picks / streamInfo.pool} /><p className="chart-footnote">Pointwise bands are descriptive. A bar outside a band is not itself a corrected statistical finding.</p></section>
           {streamCount > 0 && <div className="mini-insights"><span>Most frequent: <strong>{topNumber.number} · {topNumber.count} appearances</strong></span><span>Longest current absence: <strong>{longestGap} observed draws</strong></span><span>No number is “due”.</span></div>}
@@ -489,6 +494,7 @@ function KenoDashboard() {
       {lines(selections.frequencyLines)}
       <details className="random-reference"><summary>Show 10 uniform-random reference lines</summary>{lines(selections.randomLines)}<p className="chart-footnote">For context only, not a performance comparison.</p></details>
     </section>
+    <DrawComparison game="keno" selections={selections} draws={history} trainingThrough={latest?.date} />
     {latest && <>
       <section className="panel">
         <PanelHeading icon={BarChart3} title="Keno frequencies & gaps" subtitle={`All ${format(history.length)} loaded draws · expected appearances per number in a fair draw: ${format(history.length / 4)}`} />
@@ -540,6 +546,7 @@ function BullseyeDashboard() {
         <details className="random-reference"><summary>Show 10 uniform-random reference lines</summary>{lines(selections.randomLines)}<p className="chart-footnote">For context only, not a performance comparison.</p></details>
       </>}
     </section>
+    <DrawComparison game="bullseye" selections={selections} draws={history} trainingThrough={latest?.date} />
     {latest && <>
       <section className="panel">
         <PanelHeading icon={BarChart3} title="Bullseye digit frequencies & gaps" subtitle={`All ${format(history.length)} loaded draws · expected appearances per digit per position in a fair draw: ${format(history.length / 10)}`} />
@@ -557,10 +564,10 @@ function BullseyeDashboard() {
 function StrikeDashboard({ dataset, records, analysis, selections, loadError, year, onRegenerate }) {
   if (loadError) return <section className="panel"><PanelHeading icon={Dices} title="Official Strike history unavailable" subtitle="Historical results were not loaded." /><div className="error-banner" role="alert">{loadError}</div></section>;
   if (!dataset) return <section className="panel" role="status"><PanelHeading icon={Dices} title="Loading official Strike history" subtitle="Validating the bundled results from Lotto NZ." /></section>;
-  if (!records.length) return <section className="panel">
+  if (!records.length) return <><section className="panel">
     <PanelHeading icon={Dices} title={`No official Strike results for ${year}`} subtitle="This selected year is outside the bundled official-history coverage." />
     <div className="source-notice"><Info size={19} /><div><strong>Available official coverage: {dateFormat(dataset.draws[0].date)} – {dateFormat(dataset.draws.at(-1).date)}</strong><p>The official results API did not provide earlier Strike results for this snapshot. No numbers have been inferred from Lotto main results or sourced from third-party archives.</p></div></div>
-  </section>;
+  </section><DrawComparison game="strike" selections={null} draws={dataset.draws} /></>;
   if (!analysis) return <section className="panel"><div className="error-banner" role="alert">Strike results are present but could not be analyzed.</div></section>;
 
   const latest = records.at(-1);
@@ -593,6 +600,7 @@ function StrikeDashboard({ dataset, records, analysis, selections, loadError, ye
         <p className="chart-footnote">Selection seed {selections.seed} · both sets and the rule are included in Export report. These lines are experimental illustrations, not recommendations.</p>
       </> : <p className="body-copy">No selection lines are available for this window.</p>}
     </section>
+    <DrawComparison game="strike" selections={selections} draws={dataset.draws} trainingThrough={latest.date} />
     <section className="panel">
       <PanelHeading icon={Hash} title="Historical Strike results" subtitle={`${format(records.length)} official results in the selected window · newest first`} />
       <div className="table-scroll"><table><thead><tr><th>Draw</th><th>Date</th><th>Strike order</th></tr></thead><tbody>{[...records].reverse().map(draw => <tr key={draw.drawNumber}><td>{draw.drawNumber}</td><td>{dateFormat(draw.date)}</td><td><span className="strike-table-sequence">{draw.numbers.map((number, index) => <React.Fragment key={index}>{index > 0 && <span aria-hidden="true"> → </span>}<Ball number={number} small /></React.Fragment>)}</span></td></tr>)}</tbody></table></div>
