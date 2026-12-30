@@ -29,15 +29,16 @@ function sampleLines(weights, random, { picks, uniqueLines }) {
   return lines;
 }
 
-export function generateSelections(counts, seed, stream = 'main') {
+export function generateSelections(counts, seed, stream = 'main', { picks } = {}) {
   if (!Object.hasOwn(STREAMS, stream)) throw new Error('Unknown selection ball stream.');
-  const settings = STREAMS[stream];
+  if (picks !== undefined && (stream !== 'keno' || (picks !== 5 && picks !== 10))) throw new Error('Keno selections support 5 or 10 numbers per line.');
+  const settings = picks === 5 ? { ...STREAMS[stream], picks } : STREAMS[stream];
   if (!Array.isArray(counts) || counts.length !== settings.pool || !counts.every(n => Number.isSafeInteger(n) && n >= 0) || (stream !== 'keno' && counts.reduce((a, b) => a + b, 0) === 0)) throw new Error(`Selections require ${settings.pool} non-negative ${stream}-number counts${stream === 'keno' ? '' : ' and at least one appearance'}.`);
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new Error('Selection seed must be an unsigned 32-bit integer.');
   const weights = counts.map(count => count + 1);
   const streamSeed = (seed ^ settings.seedOffset) >>> 0;
   return {
-    rule: stream === 'main' ? SELECTION_RULE : stream === 'keno' ? 'Keno frequency illustration v1: sample 10 distinct numbers from 1–80 without replacement, weighted by historical count + 1. Duplicate lines are rejected.' : `Frequency illustration v1 (${stream}): one ball sampled per illustration, weight = ${stream}-ball count in the selected window + 1. Sampling is independent across illustrations; repeats are allowed.`,
+    rule: stream === 'main' ? SELECTION_RULE : stream === 'keno' ? `Keno frequency illustration v1: sample ${settings.picks} distinct numbers from 1–80 without replacement, weighted by historical count + 1. Duplicate lines are rejected.` : `Frequency illustration v1 (${stream}): one ball sampled per illustration, weight = ${stream}-ball count in the selected window + 1. Sampling is independent across illustrations; repeats are allowed.`,
     stream, seed, lineCount: SELECTION_LINE_COUNT,
     weights,
     frequencyLines: sampleLines(weights, seededRandom(streamSeed), settings),

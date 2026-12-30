@@ -1,4 +1,5 @@
 import { createDailyResultsService, DAILY_RESULTS_BATCH_SIZE, missingDrawNumbers } from './daily-results.js';
+import { choose } from './statistics.js';
 
 export const KENO_STORAGE_KEY = 'lotto-lab-keno-results-v1';
 export const KENO_BATCH_SIZE = DAILY_RESULTS_BATCH_SIZE;
@@ -24,6 +25,15 @@ export const validateKenoHistory = service.validateHistory;
 export const parseOfficialKeno = service.parseOfficial;
 export const mergeKenoHistory = service.mergeHistory;
 export const fetchKenoUpdates = service.fetchUpdates;
+
+export function kenoMatchProbabilities(picks) {
+  if (picks !== 5 && picks !== 10) throw new Error('Keno probabilities support 5 or 10 numbers per line.');
+  const total = choose(80, picks);
+  return Array.from({ length: picks + 1 }, (_, matches) => ({
+    matches,
+    probability: choose(20, matches) * choose(60, picks - matches) / total,
+  }));
+}
 
 export function analyzeKeno(draws) {
   const counts = Array(80).fill(0);

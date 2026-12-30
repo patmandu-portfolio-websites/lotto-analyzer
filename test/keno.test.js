@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeKeno, fetchKenoUpdates, mergeKenoHistory, missingKenoDraws, parseOfficialKeno, validateKenoHistory } from '../src/keno.js';
+import { analyzeKeno, fetchKenoUpdates, kenoMatchProbabilities, mergeKenoHistory, missingKenoDraws, parseOfficialKeno, validateKenoHistory } from '../src/keno.js';
 import { generateSelections } from '../src/selections.js';
 
 const official = (drawNumber, time = '10:01') => ({
@@ -82,4 +82,37 @@ test('Keno generator works without history and produces reproducible distinct li
   const weighted = generateSelections(counts.map((_, i) => i < 10 ? 10000 : 0), 42, 'keno');
   assert.notDeepEqual(weighted.frequencyLines, result.frequencyLines);
   assert.deepEqual(weighted.randomLines, result.randomLines);
+});
+
+test('five-number Keno lines are reproducible, unique, and preserve ten-number output', () => {
+  const counts = Array(80).fill(0);
+  const result = generateSelections(counts, 42, 'keno', { picks: 5 });
+  assert.deepEqual(result, generateSelections(counts, 42, 'keno', { picks: 5 }));
+  assert.match(result.rule, /sample 5 distinct/);
+  for (const lines of [result.frequencyLines, result.randomLines]) {
+    assert.equal(lines.length, 10);
+    assert.equal(new Set(lines.map(line => line.join(','))).size, 10);
+    for (const line of lines) {
+      assert.equal(line.length, 5);
+      assert.equal(new Set(line).size, 5);
+      assert.ok(line.every(number => number >= 1 && number <= 80));
+      assert.deepEqual(line, [...line].sort((a, b) => a - b));
+    }
+  }
+  const weighted = generateSelections(counts.map((_, i) => i < 10 ? 10000 : 0), 42, 'keno', { picks: 5 });
+  assert.notDeepEqual(weighted.frequencyLines, result.frequencyLines);
+  assert.deepEqual(weighted.randomLines, result.randomLines);
+  assert.deepEqual(generateSelections(counts, 42, 'keno').frequencyLines[0], [6, 16, 17, 26, 31, 34, 43, 56, 74, 75]);
+  assert.deepEqual(generateSelections(counts, 42, 'keno', { picks: 10 }), generateSelections(counts, 42, 'keno'));
+  assert.throws(() => generateSelections(counts, 42, 'keno', { picks: 6 }), /5 or 10/);
+});
+
+test('Keno probabilities cover every exact match count with the correct all-match chance', () => {
+  for (const [picks, numerator, denominator] of [[5, 15504, 24040016], [10, 184756, 1646492110120]]) {
+    const probabilities = kenoMatchProbabilities(picks);
+    assert.deepEqual(probabilities.map(item => item.matches), Array.from({ length: picks + 1 }, (_, index) => index));
+    assert.ok(Math.abs(probabilities.reduce((sum, item) => sum + item.probability, 0) - 1) < 1e-12);
+    assert.ok(Math.abs(probabilities[picks].probability - numerator / denominator) < 1e-15);
+  }
+  assert.throws(() => kenoMatchProbabilities(6), /5 or 10/);
 });

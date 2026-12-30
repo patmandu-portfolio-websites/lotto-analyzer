@@ -5,7 +5,7 @@ import { parseCSV, toCSV, validateDraws } from './data.js';
 import { generateSelections } from './selections.js';
 import { analyzeStrike, generateStrikeSelections, STRIKE_ODDS, validateStrikeHistory } from './strike.js';
 import { fetchOfficialUpdates, latestLoadedLottoDraw, mergeOfficialResults, OFFICIAL_RESULTS_STORAGE_KEY, parseOfficialResult } from './official-results.js';
-import { analyzeKeno, fetchKenoUpdates, KENO_STORAGE_KEY, missingKenoDraws, validateKenoHistory } from './keno.js';
+import { analyzeKeno, fetchKenoUpdates, kenoMatchProbabilities, KENO_STORAGE_KEY, missingKenoDraws, validateKenoHistory } from './keno.js';
 import { analyzeBullseye, BULLSEYE_STORAGE_KEY, fetchBullseyeUpdates, generateBullseyeSelections, missingBullseyeDraws, validateBullseyeHistory } from './bullseye.js';
 import DrawComparison from './DrawComparison.jsx';
 import { attachOfficialPowerballs } from './draw-comparison.js';
@@ -97,6 +97,7 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectionSeed, setSelectionSeed] = useState(20261116);
   const [strikeSelectionSeed, setStrikeSelectionSeed] = useState(20261118);
+  const [kenoPicks, setKenoPicks] = useState(10);
   const fileInput = useRef(null);
 
   useEffect(() => {
@@ -348,7 +349,7 @@ export default function App() {
           year={year}
           onRegenerate={() => setStrikeSelectionSeed(seed => (seed + 1) >>> 0)}
         />}
-        {tab === 'keno' && <KenoDashboard />}
+        {tab === 'keno' && <KenoDashboard picks={kenoPicks} setPicks={setKenoPicks} />}
         {tab === 'bullseye' && <BullseyeDashboard />}
 
         {tab === 'method' && <>
@@ -463,11 +464,12 @@ function useDailyHistory(game, storageKey, validateHistory, fetchUpdates) {
   return { history, retrievedAt, loading, error, update, clearHistory };
 }
 
-function KenoDashboard() {
+function KenoDashboard({ picks, setPicks }) {
   const { history, retrievedAt, loading, error, update, clearHistory } = useDailyHistory('Keno', KENO_STORAGE_KEY, validateKenoHistory, fetchKenoUpdates);
   const [seed, setSeed] = useState(20261118);
   const analysis = useMemo(() => analyzeKeno(history), [history]);
-  const selections = useMemo(() => generateSelections(analysis.map(item => item.count), seed, 'keno'), [analysis, seed]);
+  const selections = useMemo(() => generateSelections(analysis.map(item => item.count), seed, 'keno', { picks }), [analysis, seed, picks]);
+  const probabilities = useMemo(() => kenoMatchProbabilities(picks), [picks]);
   const missing = missingKenoDraws(history);
   const latest = history.at(-1);
   const lines = items => <ol className="selection-lines">{items.map((line, index) => <li key={line.join(',')}><span className="line-label">Line {String(index + 1).padStart(2, '0')}</span><div className="keno-balls">{line.map(number => <Ball key={number} number={number} />)}</div></li>)}</ol>;
@@ -483,16 +485,22 @@ function KenoDashboard() {
         <h3>Latest loaded draw {latest.drawNumber} · {dateFormat(latest.date)} {latest.time}</h3>
         <div className="keno-balls keno-latest" aria-label={`Keno winning numbers: ${latest.numbers.join(', ')}`}>{latest.numbers.map(number => <Ball key={number} number={number} />)}</div>
         <p className="chart-footnote">Not a live feed. Import again for newer results. The first import retrieves up to 40 recent draws; if more than 39 draws have passed since an update, intervening draws may be missing.</p>
-        <div className="button-row"><button className="button secondary" onClick={() => download('daily-keno-history.json', JSON.stringify({ source: 'https://pathway.mylotto.co.nz/api/results/v1/results/keno', retrievedAt, draws: history, analysis, selections }, null, 2), 'application/json')}><ArrowDownToLine size={15} /> Export Keno report</button><button className="text-button" disabled={loading} onClick={clearHistory}>Clear Keno history</button></div>
+        <div className="button-row"><button className="button secondary" onClick={() => download('daily-keno-history.json', JSON.stringify({ source: 'https://pathway.mylotto.co.nz/api/results/v1/results/keno', retrievedAt, draws: history, analysis, picks, probabilities, selections }, null, 2), 'application/json')}><ArrowDownToLine size={15} /> Export Keno report</button><button className="text-button" disabled={loading} onClick={clearHistory}>Clear Keno history</button></div>
       </>}
       {!latest && error && <button className="text-button" disabled={loading} onClick={clearHistory}>Clear Keno history</button>}
     </section>
     <section className="panel selection-panel">
-      <PanelHeading icon={Dices} title="Keno number generator · experimental" subtitle="10 example lines · 10 distinct numbers from 1–80" action={<button className="button secondary" onClick={() => setSeed(value => (value + 1) >>> 0)}><RefreshCw size={14} /> New illustrations</button>} />
+      <PanelHeading icon={Dices} title="Keno number generator · experimental" subtitle={`10 example lines · ${picks} distinct numbers from 1–80`} action={<button className="button secondary" onClick={() => setSeed(value => (value + 1) >>> 0)}><RefreshCw size={14} /> New illustrations</button>} />
       <div className="warning-banner"><Info size={17} /><span>Not predictions or recommendations. Previous results do not improve the odds of a future fair draw.</span></div>
+      <div className="comparison-controls"><label>Numbers per line <select aria-label="Keno numbers per line" value={picks} onChange={event => setPicks(Number(event.target.value))}><option value={10}>10 numbers</option><option value={5}>5 numbers</option></select></label></div>
       <p className="body-copy">{history.length ? 'These lines weight each number by its appearances in the loaded Keno draws + 1, without replacement.' : 'No Keno history is loaded, so all numbers have equal weight.'} This is not a tested strategy. Seed: {seed}.</p>
       {lines(selections.frequencyLines)}
       <details className="random-reference"><summary>Show 10 uniform-random reference lines</summary>{lines(selections.randomLines)}<p className="chart-footnote">For context only, not a performance comparison.</p></details>
+    </section>
+    <section className="panel">
+      <PanelHeading icon={BarChart3} title={`${picks}-number Keno match probabilities`} subtitle="Fair-draw probabilities per line · not prize odds" />
+      <p className="body-copy">Calculated exactly and displayed rounded. Assumes 20 distinct numbers are drawn uniformly from 1–80. These chances apply to any fixed line, regardless of how its numbers were chosen; prizes and multipliers are not calculated.</p>
+      <div className="table-scroll"><table><thead><tr><th>Exact matches</th><th>Chance per draw</th></tr></thead><tbody>{probabilities.map(({ matches, probability }) => <tr key={matches}><td>{matches} of {picks}</td><td>{new Intl.NumberFormat('en-NZ', { maximumFractionDigits: 6 }).format(probability * 100)}%</td></tr>)}</tbody></table></div>
     </section>
     <DrawComparison game="keno" selections={selections} draws={history} trainingThrough={latest?.date} />
     {latest && <>

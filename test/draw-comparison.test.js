@@ -51,3 +51,16 @@ test('validates and copies saved sets without losing Bullseye leading zeroes', (
   assert.throws(() => validateComparisonLines('powerball', Array(10).fill([14])), /Invalid/);
   assert.throws(() => validateComparisonLines('keno', Array(10).fill([1, 2, 3, 4, 5, 6, 7, 8, 9, 81])), /Invalid/);
 });
+
+test('saved five- and ten-number Keno sets both remain valid and compare as sets', () => {
+  const five = Array.from({ length: 10 }, (_, index) => [1, 2, 3, 4, index + 10]);
+  const ten = Array.from({ length: 10 }, (_, index) => [1, 2, 3, 4, 5, 6, 7, 8, 9, index + 10]);
+  const metadata = { savedAt: '2026-01-01T00:00:00.000Z', seed: 42, trainingThrough: null };
+  const sets = validateSavedComparisons('keno', [{ ...metadata, lines: five }, { ...metadata, lines: ten }]);
+  assert.equal(sets[0].lines[0].length, 5);
+  assert.equal(sets[1].lines[0].length, 10);
+  assert.deepEqual(compareDrawLine('keno', sets[0].lines[0], { numbers: [1, 3, 10] }), { matched: [1, 3, 10] });
+  assert.throws(() => validateComparisonLines('keno', [...five.slice(0, 9), ten[0]]), /Invalid/);
+  assert.throws(() => validateComparisonLines('keno', Array(10).fill([1, 2, 3, 4, 4])), /Invalid/);
+  assert.throws(() => validateComparisonLines('keno', Array(10).fill([1, 2, 3, 4, 81])), /Invalid/);
+});

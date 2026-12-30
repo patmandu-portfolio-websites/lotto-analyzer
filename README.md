@@ -42,10 +42,17 @@ clear Keno history. Imports are manual, not a live feed.
 
 Keno analysis reports descriptive frequencies and gaps in **loaded** draws only;
 it is not part of the Lotto simulation or year filter. The generator provides
-ten example lines of ten distinct numbers from 1–80, with weights equal to
-Keno appearances plus one; without imported history it uses equal weights.
-It also provides ten uniform-random reference lines. Neither is a prediction or
-an evaluated strategy, and past frequencies do not improve fair-draw odds.
+ten example lines of either five or ten distinct numbers from 1–80, with weights
+equal to Keno appearances plus one; without imported history it uses equal
+weights. Ten uniform-random reference lines use the same selected line size.
+The match-probability table gives the exact chance of each match count for one
+fixed line when 20 distinct numbers are drawn uniformly from 80:
+`C(20, matches) × C(60, picks − matches) / C(80, picks)`. It is not a prize or
+multiplier calculation. For five numbers the chance of matching all five is
+approximately 0.064492% (about 1 in 1,551). Neither the weighted nor random
+lines are predictions or evaluated strategies, and past frequencies do not
+improve fair-draw odds. Existing saved ten-number sets remain available alongside
+saved five-number sets in the draw checker.
 
 ## Check generated lines against a draw
 

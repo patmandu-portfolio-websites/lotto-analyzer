@@ -18,7 +18,8 @@ export function validateComparisonLines(game, lines) {
   }
   const rule = lineRules[game];
   if (!rule) throw new Error('Unknown comparison game.');
-  if (!lines.every(line => Array.isArray(line) && line.length === rule.length
+  const length = game === 'keno' ? lines[0]?.length : rule.length;
+  if ((game === 'keno' && length !== 5 && length !== 10) || !lines.every(line => Array.isArray(line) && line.length === length
     && line.every(value => Number.isInteger(value) && value >= 1 && value <= rule.max)
     && new Set(line).size === line.length)) {
     throw new Error(`Invalid ${game} comparison lines.`);
