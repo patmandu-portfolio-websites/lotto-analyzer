@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronDown, CircleHelp, Database, Dices, FlaskConical, GitCompareArrows, Hash, Info, Layers, Menu, RefreshCw, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronDown, CircleHelp, Database, Dices, FlaskConical, GitCompareArrows, Hash, Info, Layers, Menu, RefreshCw, ShieldCheck, Sparkles, Upload, UsersRound, X } from 'lucide-react';
 import { analyze, CONSECUTIVE_PROBABILITY, ODD_PROBABILITIES, TESTS, TEST_VERSION } from './statistics.js';
 import { parseCSV, toCSV, validateDraws } from './data.js';
 import { generateSelections } from './selections.js';
@@ -8,6 +8,7 @@ import { fetchOfficialUpdates, latestLoadedLottoDraw, mergeOfficialResults, OFFI
 import { analyzeKeno, fetchKenoUpdates, kenoMatchProbabilities, KENO_STORAGE_KEY, missingKenoDraws, validateKenoHistory } from './keno.js';
 import { analyzeBullseye, BULLSEYE_STORAGE_KEY, fetchBullseyeUpdates, generateBullseyeSelections, missingBullseyeDraws, validateBullseyeHistory } from './bullseye.js';
 import DrawComparison from './DrawComparison.jsx';
+import SyndicateDashboard from './SyndicateDashboard.jsx';
 import { attachOfficialPowerballs } from './draw-comparison.js';
 
 const STREAMS = { main: { label: 'Main numbers', pool: 40, picks: 6 }, bonus: { label: 'Bonus ball', pool: 40, picks: 1 }, powerball: { label: 'Powerball', pool: 10, picks: 1 } };
@@ -18,6 +19,7 @@ const TABS = [
   { id: 'strike', label: 'Lotto Strike', icon: Dices },
   { id: 'keno', label: 'Daily Keno', icon: Dices },
   { id: 'bullseye', label: 'Bullseye', icon: Dices },
+  { id: 'syndicate', label: 'Syndicates', icon: UsersRound },
   { id: 'method', label: 'Data & methodology', icon: ShieldCheck },
 ];
 const format = value => new Intl.NumberFormat('en-NZ', { maximumFractionDigits: 2 }).format(value);
@@ -279,7 +281,7 @@ export default function App() {
   const excludedInWindow = draws.length - analysis.powerballCount;
   const topNumber = [...numbers].sort((a, b) => b.count - a.count)[0];
   const longestGap = Math.max(...numbers.map(n => n.currentGap));
-  const separateDailyGame = tab === 'keno' || tab === 'bullseye';
+  const separateDailyGame = tab === 'keno' || tab === 'bullseye' || tab === 'syndicate';
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
@@ -294,7 +296,7 @@ export default function App() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="mobile-toggle icon-button" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21} /></button><span>Workspace</span><span className="slash">/</span><strong>{TABS.find(item => item.id === tab).label}</strong></div><div className="topbar-right"><span className="research-badge"><span /> RESEARCH MODE</span><button className="icon-button help-button" aria-label="Read methodology" onClick={() => setTab('method')}><CircleHelp size={19} /></button><span className="avatar">LL</span></div></header>
       <main>
-        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : tab === 'keno' ? 'Daily Keno, in context.' : tab === 'bullseye' ? 'Bullseye, digit by digit.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : tab === 'keno' ? 'Explore official Keno draws and generate example numbers, independently of Lotto.' : tab === 'bullseye' ? 'Explore official Bullseye draws and generate example six-digit lines.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div>{!separateDailyGame && <div className="heading-actions"><button className="button primary" disabled={updating || !strikeDataset} onClick={updateOfficialResults}><RefreshCw size={16} /> {updating ? 'Importing results…' : 'Import latest results'}</button><button className="button secondary export-button" disabled={!simulation || updating} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></div>}</section>
+        <section className="page-heading"><div><div className="eyebrow"><span className="flag-dot" /> NEW ZEALAND LOTTO ANALYZER</div><h1>{tab === 'overview' ? 'A clearer view of chance.' : tab === 'numbers' ? 'The numbers, in context.' : tab === 'patterns' ? 'Patterns happen. Even at random.' : tab === 'strike' ? 'Strike, in draw order.' : tab === 'keno' ? 'Daily Keno, in context.' : tab === 'bullseye' ? 'Bullseye, digit by digit.' : tab === 'syndicate' ? 'Plan together.' : 'Good data. Honest questions.'}</h1><p>{tab === 'overview' ? 'Explore the history. Test the patterns. Keep randomness in perspective.' : tab === 'numbers' ? 'Frequencies and absences are observations, not a guide to the next draw.' : tab === 'patterns' ? 'Explore main-number pairs, odd / even balance, totals and consecutive runs.' : tab === 'strike' ? 'Explore official Strike history and ordered example lines. Results are not predictions.' : tab === 'keno' ? 'Explore official Keno draws and generate example numbers, independently of Lotto.' : tab === 'bullseye' ? 'Explore official Bullseye draws and generate example six-digit lines.' : tab === 'syndicate' ? 'Record a group, plan contributions and keep shared example lines together.' : 'Transparent sources, reproducible experiments, and no shortcuts to certainty.'}</p></div>{!separateDailyGame && <div className="heading-actions"><button className="button primary" disabled={updating || !strikeDataset} onClick={updateOfficialResults}><RefreshCw size={16} /> {updating ? 'Importing results…' : 'Import latest results'}</button><button className="button secondary export-button" disabled={!simulation || updating} onClick={exportReport}><ArrowDownToLine size={16} /> Export report</button></div>}</section>
 
         {!separateDailyGame && <><section className="filter-bar" aria-label="Analysis filters">{tab !== 'strike' && <div className="segmented" aria-label="Ball type">{Object.entries(STREAMS).map(([key, info]) => <button key={key} aria-pressed={stream === key} className={stream === key ? 'selected' : ''} onClick={() => changeStream(key)}>{info.label}</button>)}</div>}<div className="range-control"><span>DRAW HISTORY</span><label className="select-wrap"><select aria-label="Draw history period" value={year} onChange={event => setYear(event.target.value)}><option value="all">All loaded years</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><ChevronDown size={14} /></label></div></section>
         <div className="dataset-caption"><Database size={13} />{tab === 'strike' ? <><span>{strikeDraws.length ? `${dateFormat(strikeDraws[0].date)} – ${dateFormat(strikeDraws.at(-1).date)}` : 'No official Strike results in this period'}</span><span className="caption-dot">·</span><span>{format(strikeDraws.length)} Strike results</span></> : <><span>{dateFormat(draws[0].date)} – {dateFormat(latest.date)}</span><span className="caption-dot">·</span><span>{format(draws.length)} draws in view</span></>}<button onClick={() => setTab('method')}>Source & validation <ArrowRight size={12} /></button></div></>}
@@ -351,6 +353,7 @@ export default function App() {
         />}
         {tab === 'keno' && <KenoDashboard picks={kenoPicks} setPicks={setKenoPicks} />}
         {tab === 'bullseye' && <BullseyeDashboard />}
+        {tab === 'syndicate' && <SyndicateDashboard />}
 
         {tab === 'method' && <>
           <section className="panel">

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { GitCompareArrows } from 'lucide-react';
 import { COMPARISON_STORAGE_PREFIX, compareDrawLine, validateComparisonLines, validateSavedComparisons } from './draw-comparison.js';
+import { SYNDICATE_STORAGE_KEY, validateSyndicates } from './syndicate.js';
 
 const labels = { main: 'Lotto', bonus: 'Bonus', powerball: 'Powerball', strike: 'Strike', keno: 'Keno', bullseye: 'Bullseye' };
 const dateFormat = value => new Date(`${value}T00:00:00Z`).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -32,6 +33,8 @@ export default function DrawComparison({ game, selections, draws, trainingThroug
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [message, setMessage] = useState('');
+  const [syndicateSets, setSyndicateSets] = useState([]);
+  const [syndicateError, setSyndicateError] = useState('');
   const key = `${COMPARISON_STORAGE_PREFIX}${game}`;
 
   useEffect(() => {
@@ -45,9 +48,22 @@ export default function DrawComparison({ game, selections, draws, trainingThroug
     }
   }, [game, key]);
 
+  useEffect(() => {
+    try {
+      const value = localStorage.getItem(SYNDICATE_STORAGE_KEY);
+      const groups = value ? validateSyndicates(JSON.parse(value)) : [];
+      setSyndicateSets(groups.flatMap(group => group.sets.filter(set => set.game === game).map(set => ({ ...set, groupName: group.name }))));
+      setSyndicateError('');
+    } catch (error) {
+      setSyndicateSets([]);
+      setSyndicateError(`Syndicate lines could not be loaded: ${error.message}`);
+    }
+  }, [game]);
+
   const activeDraw = draws.find(draw => drawKey(game, draw) === selectedDraw) ?? draws.at(-1);
   const savedIndex = source.startsWith('saved:') ? Number(source.slice(6)) : -1;
-  const snapshot = savedIndex >= 0 ? saved[savedIndex] : null;
+  const syndicateIndex = source.startsWith('syndicate:') ? Number(source.slice(10)) : -1;
+  const snapshot = savedIndex >= 0 ? saved[savedIndex] : syndicateIndex >= 0 ? syndicateSets[syndicateIndex] : null;
   const currentLines = selections?.frequencyLines;
   const lines = source === 'current' ? currentLines : snapshot?.lines;
 
@@ -99,14 +115,15 @@ export default function DrawComparison({ game, selections, draws, trainingThroug
     {game === 'strike' && <p className="body-copy">Strike shows consecutive matches from the first position and total matches in the correct position, not a prize result.</p>}
     {game === 'bullseye' && <p className="body-copy">Circular distance wraps between 000000 and 999999. Matching digits and distance are descriptive, not a prize calculation.</p>}
     {storageError && <div className="error-banner" role="alert">{storageError}</div>}
+    {syndicateError && <div className="error-banner" role="alert">{syndicateError}</div>}
     {!storageReady && storageError && <button className="text-button" onClick={clearInvalid}>Clear saved {labels[game]} sets</button>}
     {message && <p className="body-copy" role="status">{message}</p>}
     <div className="button-row">
       <button className="button secondary" disabled={!storageReady || !currentLines} onClick={save}>Save current lines</button>
-      {snapshot && <button className="button secondary" onClick={remove}>Remove selected saved set</button>}
+      {savedIndex >= 0 && snapshot && <button className="button secondary" onClick={remove}>Remove selected saved set</button>}
     </div>
     <div className="comparison-controls">
-      <label>Lines <select value={source} onChange={event => setSource(event.target.value)}><option value="current">Current frequency illustrations{!currentLines ? ' (unavailable)' : game === 'keno' ? ` · ${currentLines[0].length} numbers` : ''}</option>{saved.map((entry, index) => <option key={`${entry.savedAt}-${index}`} value={`saved:${index}`}>Saved {new Date(entry.savedAt).toLocaleString('en-NZ')} · seed {entry.seed}{game === 'keno' ? ` · ${entry.lines[0].length} numbers` : ''}</option>)}</select></label>
+      <label>Lines <select value={source} onChange={event => setSource(event.target.value)}><option value="current">Current frequency illustrations{!currentLines ? ' (unavailable)' : game === 'keno' ? ` · ${currentLines[0].length} numbers` : ''}</option>{saved.map((entry, index) => <option key={`${entry.savedAt}-${index}`} value={`saved:${index}`}>Saved {new Date(entry.savedAt).toLocaleString('en-NZ')} · seed {entry.seed}{game === 'keno' ? ` · ${entry.lines[0].length} numbers` : ''}</option>)}{syndicateSets.map((entry, index) => <option key={`syndicate-${index}`} value={`syndicate:${index}`}>Syndicate {entry.groupName} · saved {new Date(entry.savedAt).toLocaleString('en-NZ')} · seed {entry.seed}{game === 'keno' ? ` · ${entry.lines[0].length} numbers` : ''}</option>)}</select></label>
       <label>Loaded draw <select value={activeDraw ? drawKey(game, activeDraw) : ''} disabled={!activeDraw} onChange={event => setSelectedDraw(event.target.value)}>{!activeDraw && <option value="">No loaded draws</option>}{[...draws].reverse().map(draw => <option key={drawKey(game, draw)} value={drawKey(game, draw)}>{drawLabel(draw)}</option>)}</select></label>
     </div>
     {snapshot && <p className="chart-footnote">Saved {new Date(snapshot.savedAt).toLocaleString('en-NZ')} using this device’s clock · training history through {snapshot.trainingThrough ? dateFormat(snapshot.trainingThrough) : 'no loaded history'}. Saving does not establish that a selection predates a draw.</p>}

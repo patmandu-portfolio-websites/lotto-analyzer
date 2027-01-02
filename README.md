@@ -76,6 +76,43 @@ Generated sets may use the same history as the selected draw. Such comparisons
 are exploratory, not predictions, evidence of improved odds, or a valid
 prospective evaluation. Source and coverage limitations still apply.
 
+## Syndicates
+
+The **Syndicates** tab saves groups in this browser, with at least two members,
+their recorded contributions and a choice of equal or contribution-proportional
+prize shares. Enter a group ticket budget to see a suggested equal contribution,
+and enter a prize amount to calculate each person's share. Amounts are in NZ
+dollars; allocations use whole cents, distributing remainder cents by largest
+fractional share, with ties in member order. A proportional prize split requires
+positive total contributions. The budget suggestion does not change recorded
+contributions, and the entered prize is not calculated from a draw.
+
+The Lotto jackpot probability estimator models matching all six main numbers at
+least once, not Powerball or an actual prize amount. Select the number of
+distinct lines entered in each draw, one or two draws per week, and a time
+period. Weekly, 52-week and selected-period estimates use
+`1 - (1 - lines / C(40, 6)) ^ (draws per week × weeks)`. They assume fair,
+independent draws, the same number of distinct lines per draw, and uninterrupted
+play. Duplicate lines within a draw do not improve the chance of any match.
+This is a group probability, not a guarantee or an individual member's payout;
+actual winnings may be shared. The inputs are independent of saved line sets.
+For example, one line in each of two weekly draws gives approximately 1 in
+1,919,190 per week and 1 in 36,908 over 52 weeks.
+
+First save generated lines in a game's comparison panel, then copy the saved set
+to a syndicate on the Syndicates tab. All supported games and standalone bonus
+and Powerball illustrations are available. The copy remains if the original
+saved set is removed. To compare it with results, return to that game's
+comparison panel and select the syndicate set and a loaded draw. Sets are not
+assigned to a draw or checked for prizes automatically.
+
+Groups, member names, contributions and line copies stay in local browser
+storage and do not sync or establish a legal agreement. Clearing browser data
+can remove them. This feature does not purchase tickets, collect payments or
+verify winnings. Agree ownership and shares with the group and check tickets
+with Lotto NZ. Buying more lines can increase the group's chance of a match,
+but winnings are shared; past results do not improve the odds of any line.
+
 ## Bullseye
 
 The **Bullseye** tab independently imports official results from the
